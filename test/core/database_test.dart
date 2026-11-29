@@ -1,6 +1,7 @@
 import 'package:finance_assistant/core/constants/profile_type.dart';
 import 'package:finance_assistant/core/constants/transaction_category.dart';
 import 'package:finance_assistant/core/constants/transaction_type.dart';
+import 'package:finance_assistant/core/utils/currency.dart';
 import 'package:finance_assistant/core/database/app_database.dart';
 import 'package:finance_assistant/core/database/models/savings_goal.dart';
 import 'package:finance_assistant/core/database/models/transaction.dart';
@@ -114,7 +115,7 @@ void main() {
       await transactions.insertTestTransactions([
         Transaction(
           amountMinor: 50000,
-          currency: 'EUR',
+          currency: Currency.code,
           type: TransactionType.expense,
           category: TransactionCategory.food,
           description: 'Учебная покупка продуктов',
@@ -126,7 +127,7 @@ void main() {
       await transactions.createUserTransaction(
         Transaction(
           amountMinor: 12345,
-          currency: 'EUR',
+          currency: Currency.code,
           type: TransactionType.expense,
           category: TransactionCategory.entertainment,
           description: 'Моя покупка',
@@ -156,7 +157,7 @@ void main() {
       await transactions.createUserTransaction(
         Transaction(
           amountMinor: 100,
-          currency: 'EUR',
+          currency: Currency.code,
           type: TransactionType.income,
           category: TransactionCategory.gift,
           description: 'Подарок',
@@ -179,7 +180,7 @@ void main() {
     test('не создаёт дубликаты учебных операций при повторной загрузке', () async {
       final operation = Transaction(
         amountMinor: 50000,
-        currency: 'EUR',
+        currency: Currency.code,
         type: TransactionType.expense,
         category: TransactionCategory.food,
         description: 'Учебная покупка продуктов',
@@ -225,7 +226,7 @@ void main() {
           title: 'Поездка',
           targetAmountMinor: 80000,
           currentAmountMinor: 20000,
-          currency: 'EUR',
+          currency: Currency.code,
           targetDate: DateTime(2027, 6, 1),
         ),
       );
@@ -243,7 +244,7 @@ void main() {
           title: 'Первая',
           targetAmountMinor: 10000,
           currentAmountMinor: 0,
-          currency: 'EUR',
+          currency: Currency.code,
         ),
       );
       await goals.create(
@@ -251,7 +252,7 @@ void main() {
           title: 'Вторая',
           targetAmountMinor: 20000,
           currentAmountMinor: 0,
-          currency: 'EUR',
+          currency: Currency.code,
         ),
       );
 
@@ -265,7 +266,7 @@ void main() {
           title: 'Резерв',
           targetAmountMinor: 10000,
           currentAmountMinor: 0,
-          currency: 'EUR',
+          currency: Currency.code,
         ),
       );
 
@@ -281,7 +282,7 @@ void main() {
           title: 'Цель',
           targetAmountMinor: 10000,
           currentAmountMinor: 0,
-          currency: 'EUR',
+          currency: Currency.code,
         ),
       );
       final goal = (await goals.getById(id))!;
@@ -299,7 +300,7 @@ void main() {
           title: 'Резерв',
           targetAmountMinor: 10000,
           currentAmountMinor: 0,
-          currency: 'EUR',
+          currency: Currency.code,
         ),
       );
 
@@ -343,7 +344,7 @@ void main() {
           title: 'Поездка',
           targetAmountMinor: 80000,
           currentAmountMinor: 20000,
-          currency: 'EUR',
+          currency: Currency.code,
           targetDate: DateTime(2027, 6, 1),
         ),
       );
@@ -370,7 +371,7 @@ void main() {
             title: 'Некорректная',
             targetAmountMinor: 0,
             currentAmountMinor: 0,
-            currency: 'EUR',
+            currency: Currency.code,
           ),
         ),
         throwsA(isA<DatabaseException>()),
@@ -397,7 +398,7 @@ void main() {
       await transactions.createUserTransaction(
         Transaction(
           amountMinor: 999999,
-          currency: 'EUR',
+          currency: Currency.code,
           type: TransactionType.expense,
           category: TransactionCategory.shopping,
           description: 'Крупная покупка',
@@ -410,7 +411,7 @@ void main() {
           title: 'Цель',
           targetAmountMinor: 500000,
           currentAmountMinor: 490000,
-          currency: 'EUR',
+          currency: Currency.code,
         ),
       );
 
