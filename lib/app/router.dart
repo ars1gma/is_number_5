@@ -32,6 +32,7 @@ abstract final class AppRoutes {
   static String lessonTheory(String slug) => '/learning/lesson/$slug/theory';
   static String lessonResult(String slug) => '/learning/lesson/$slug/result';
   static String addTransaction(String type) => '/finance/add/$type';
+  static String editTransaction(int id) => '/finance/edit/$id';
 }
 
 /// Собирает конфигурацию навигации.
@@ -61,6 +62,12 @@ GoRouter createRouter() {
       GoRoute(
         path: AppRoutes.settings,
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/finance/edit/:id',
+        builder: (context, state) => AddTransactionScreen(
+          transactionId: int.tryParse(state.pathParameters['id'] ?? ''),
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>

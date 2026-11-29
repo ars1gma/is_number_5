@@ -10,26 +10,15 @@ import '../../../core/database/models/transaction.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_cards.dart';
 import '../../../core/widgets/app_feedback.dart';
-
-/// Итоги по операциям пользователя.
-class _FinanceTotals {
-  const _FinanceTotals({
-    required this.incomeMinor,
-    required this.expenseMinor,
-    required this.operations,
-  });
-
-  final int incomeMinor;
-  final int expenseMinor;
-  final List<Transaction> operations;
-
-  int get balanceMinor => incomeMinor - expenseMinor;
-}
+import '../../../core/widgets/app_inputs.dart';
+import '../finance_summary.dart';
 
 /// Раздел «Финансы»: личный учёт доходов и расходов.
 ///
-/// Здесь показываются только операции пользователя (`source=USER`). Учебные
-/// операции доступны в отдельной вкладке: они не смешиваются с личными.
+/// Учебные (`TEST`) и свои (`USER`) операции показываются **вместе** — так
+/// проще проверять интерфейс. Смешивание происходит только на экране: в базе
+/// источники остаются раздельными, и анализатор подсказок по-прежнему получает
+/// только `TEST`. Источник помечен у каждой строки.
 class FinanceScreen extends StatefulWidget {
   const FinanceScreen({super.key});
 
@@ -38,52 +27,36 @@ class FinanceScreen extends StatefulWidget {
 }
 
 class FinanceScreenState extends State<FinanceScreen> {
-  Future<_FinanceTotals>? _userFuture;
-  Future<List<Transaction>>? _testFuture;
+  Future<List<Transaction>>? _future;
+  FinancePeriod _period = FinancePeriod.all;
 
   @override
   void initState() {
     super.initState();
-    _userFuture = _loadUser();
-    _testFuture = _loadTest();
+    _future = _load();
   }
 
-  Future<_FinanceTotals> _loadUser() async {
-    final operations = await context
-        .read<AppState>()
-        .transactions
-        .getUserTransactions();
-
-    int income = 0;
-    int expense = 0;
-    for (final operation in operations) {
-      if (operation.type == TransactionType.income) {
-        income += operation.amountMinor;
-      } else {
-        expense += operation.amountMinor;
-      }
-    }
-    return _FinanceTotals(
-      incomeMinor: income,
-      expenseMinor: expense,
-      operations: operations,
-    );
-  }
-
-  Future<List<Transaction>> _loadTest() =>
-      context.read<AppState>().transactions.getTestTransactions();
+  Future<List<Transaction>> _load() =>
+      context.read<AppState>().transactions.getAllOperations();
 
   /// Перезагружает операции. Вызывается после добавления или изменения.
   Future<void> reload() async {
+    final future = _load();
     setState(() {
-      _userFuture = _loadUser();
-      _testFuture = _loadTest();
+      _future = future;
     });
-    await _userFuture;
+    await future;
   }
 
   Future<void> _openAddForm(TransactionType type) async {
     await context.push(AppRoutes.addTransaction(type.code.toLowerCase()));
+    if (mounted) await reload();
+  }
+
+  Future<void> _openEditForm(Transaction operation) async {
+    final id = operation.id;
+    if (id == null || !operation.isUserOperation) return;
+    await context.push(AppRoutes.editTransaction(id));
     if (mounted) await reload();
   }
 
@@ -119,226 +92,136 @@ class FinanceScreenState extends State<FinanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Финансы'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Мои операции'),
-              Tab(text: 'Учебные'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            _UserOperationsTab(
-              future: _userFuture,
-              onReload: reload,
-              onAdd: _openAddForm,
-              onDelete: _confirmDelete,
-            ),
-            _TestOperationsTab(future: _testFuture),
-          ],
-        ),
-      ),
-    );
-  }
-}
+    return Scaffold(
+      appBar: AppBar(title: const Text('Финансы')),
+      body: FutureBuilder<List<Transaction>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Text('Не удалось загрузить операции: ${snapshot.error}'),
+              ),
+            );
+          }
 
-/// Вкладка личных операций пользователя.
-class _UserOperationsTab extends StatelessWidget {
-  const _UserOperationsTab({
-    required this.future,
-    required this.onReload,
-    required this.onAdd,
-    required this.onDelete,
-  });
-
-  final Future<_FinanceTotals>? future;
-  final Future<void> Function() onReload;
-  final Future<void> Function(TransactionType type) onAdd;
-  final Future<void> Function(Transaction operation) onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return FutureBuilder<_FinanceTotals>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Text('Не удалось загрузить операции: ${snapshot.error}'),
-            ),
+          final summary = FinanceSummary.from(
+            snapshot.data ?? const <Transaction>[],
+            period: _period,
           );
-        }
 
-        final data = snapshot.data!;
-
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _TotalCard(
-                          label: 'Доходы',
-                          amountMinor: data.incomeMinor,
-                          color: theme.colorScheme.secondary,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: _TotalCard(
-                          label: 'Расходы',
-                          amountMinor: data.expenseMinor,
-                          color: theme.colorScheme.error,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  AppCard(
-                    child: Row(
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
+                child: Column(
+                  children: [
+                    AppSegmentedField<FinancePeriod>(
+                      value: _period,
+                      segments: [
+                        for (final period in FinancePeriod.values)
+                          (period, period.title),
+                      ],
+                      onChanged: (period) => setState(() => _period = period),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            'Итого за всё время',
-                            style: theme.textTheme.bodySmall,
+                          child: _TotalCard(
+                            label: 'Доходы',
+                            amountMinor: summary.incomeMinor,
+                            color: Theme.of(context).colorScheme.secondary,
                           ),
                         ),
-                        Text(
-                          Money.formatMinor(data.balanceMinor, withSign: true),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: data.balanceMinor >= 0
-                                ? theme.colorScheme.secondary
-                                : theme.colorScheme.error,
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: _TotalCard(
+                            label: 'Расходы',
+                            amountMinor: summary.expenseMinor,
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => onAdd(TransactionType.income),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Доход'),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: FilledButton.tonalIcon(
-                          onPressed: () => onAdd(TransactionType.expense),
-                          icon: const Icon(Icons.remove),
-                          label: const Text('Расход'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: data.operations.isEmpty
-                  ? const AppEmptyState(
-                      icon: Icons.receipt_long_outlined,
-                      title: 'Операций пока нет',
-                      message:
-                          'Добавьте доход или расход, чтобы видеть свои '
-                          'финансы. Эти записи нужны только для личного учёта.',
-                    )
-                  : RefreshIndicator(
-                      onRefresh: onReload,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.screenHorizontal,
-                          0,
-                          AppSpacing.screenHorizontal,
-                          AppSpacing.lg,
-                        ),
-                        itemCount: data.operations.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: AppSpacing.sm),
-                        itemBuilder: (context, index) {
-                          final operation = data.operations[index];
-                          return _OperationTile(
-                            operation: operation,
-                            onDelete: () => onDelete(operation),
-                          );
-                        },
-                      ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _BalanceCard(
+                      summary: summary,
+                      now: DateTime.now(),
                     ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// Вкладка учебных операций.
-///
-/// Это подготовленный набор для отработки навыков. Он не влияет на личный
-/// учёт и не смешивается с операциями пользователя.
-class _TestOperationsTab extends StatelessWidget {
-  const _TestOperationsTab({required this.future});
-
-  final Future<List<Transaction>>? future;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return FutureBuilder<List<Transaction>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        final operations = snapshot.data ?? const <Transaction>[];
-        if (operations.isEmpty) {
-          return ListView(
-            padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
-            children: [
-              const AppInlineMessage(
-                title: 'Учебные операции ещё не загружены',
-                text:
-                    'Это примеры операций для тренировки. Они помечаются '
-                    'источником TEST и никогда не смешиваются с вашими '
-                    'записями.',
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => _openAddForm(TransactionType.income),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Доход'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: () =>
+                                _openAddForm(TransactionType.expense),
+                            icon: const Icon(Icons.remove),
+                            label: const Text('Расход'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Личные операции остаются отдельно: то, что вы вводите сами, '
-                'имеет источник USER и не используется в подсказках.',
-                style: theme.textTheme.bodySmall,
+              Expanded(
+                child: summary.operations.isEmpty
+                    ? AppEmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: _period == FinancePeriod.month
+                            ? 'За этот месяц операций нет'
+                            : 'Операций пока нет',
+                        message: _period == FinancePeriod.month
+                            ? 'Переключите период на «За всё время» или '
+                                  'добавьте новую операцию.'
+                            : 'Добавьте доход или расход, чтобы видеть свои '
+                                  'финансы. Записи нужны только для личного '
+                                  'учёта.',
+                      )
+                    : RefreshIndicator(
+                        onRefresh: reload,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.screenHorizontal,
+                            0,
+                            AppSpacing.screenHorizontal,
+                            AppSpacing.lg,
+                          ),
+                          itemCount: summary.operations.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: AppSpacing.sm),
+                          itemBuilder: (context, index) {
+                            final operation = summary.operations[index];
+                            return _OperationTile(
+                              operation: operation,
+                              onEdit: operation.isUserOperation
+                                  ? () => _openEditForm(operation)
+                                  : null,
+                              onDelete: operation.isUserOperation
+                                  ? () => _confirmDelete(operation)
+                                  : null,
+                            );
+                          },
+                        ),
+                      ),
               ),
             ],
           );
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
-          itemCount: operations.length,
-          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-          itemBuilder: (context, index) =>
-              _OperationTile(operation: operations[index]),
-        );
-      },
+        },
+      ),
     );
   }
 }
@@ -376,19 +259,87 @@ class _TotalCard extends StatelessWidget {
   }
 }
 
+/// Карточка с разницей доходов и расходов за период.
+class _BalanceCard extends StatelessWidget {
+  const _BalanceCard({required this.summary, required this.now});
+
+  final FinanceSummary summary;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final positive = summary.balanceMinor >= 0;
+    final periodLabel = summary.period == FinancePeriod.month
+        ? 'Итого за ${FinanceSummary.monthTitle(now)}'
+        : 'Итого за всё время';
+
+    return AppCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(periodLabel, style: theme.textTheme.bodySmall),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '${summary.operations.length} '
+                  '${_operationWord(summary.operations.length)}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          Text(
+            Money.formatMinor(summary.balanceMinor, withSign: true),
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: positive
+                  ? theme.colorScheme.secondary
+                  : theme.colorScheme.error,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Склонение слова «операция» по числу.
+  static String _operationWord(int count) {
+    final mod100 = count % 100;
+    final mod10 = count % 10;
+    if (mod100 > 10 && mod100 < 20) return 'операций';
+    if (mod10 == 1) return 'операция';
+    if (mod10 >= 2 && mod10 <= 4) return 'операции';
+    return 'операций';
+  }
+}
+
 /// Строка операции.
+///
+/// Учебные операции помечены словом «учебная»: пользователь должен понимать,
+/// какие записи он вносил сам, а какие пришли из учебного сценария.
 class _OperationTile extends StatelessWidget {
-  const _OperationTile({required this.operation, this.onDelete});
+  const _OperationTile({
+    required this.operation,
+    this.onEdit,
+    this.onDelete,
+  });
 
   final Transaction operation;
+  final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isIncome = operation.type == TransactionType.income;
+    final accent = isIncome
+        ? theme.colorScheme.secondary
+        : theme.colorScheme.error;
 
     return AppCard(
+      onTap: onEdit,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
@@ -399,16 +350,13 @@ class _OperationTile extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: (isIncome ? theme.colorScheme.secondary : theme.colorScheme.error)
-                  .withValues(alpha: 0.12),
+              color: accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Icon(
               isIncome ? Icons.arrow_downward : Icons.arrow_upward,
               size: 20,
-              color: isIncome
-                  ? theme.colorScheme.secondary
-                  : theme.colorScheme.error,
+              color: accent,
             ),
           ),
           const SizedBox(width: AppSpacing.md),
@@ -425,23 +373,31 @@ class _OperationTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  '${operation.category.title} · '
-                  '${_formatDate(operation.transactionDate)}'
-                  '${operation.isTestOperation ? ' · учебная' : ''}',
-                  style: theme.textTheme.bodySmall,
+                Row(
+                  children: [
+                    _SourceBadge(isTest: operation.isTestOperation),
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        '${operation.category.title} · '
+                        '${_formatDate(operation.transactionDate)}',
+                        style: theme.textTheme.bodySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Text(
             '${isIncome ? '+' : '−'}'
             '${Money.formatWithCurrency(operation.amountMinor, operation.currency)}',
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w600,
-              color: isIncome
-                  ? theme.colorScheme.secondary
-                  : theme.colorScheme.error,
+              color: accent,
             ),
           ),
           if (onDelete != null)
@@ -459,5 +415,35 @@ class _OperationTile extends StatelessWidget {
     final day = value.day.toString().padLeft(2, '0');
     final month = value.month.toString().padLeft(2, '0');
     return '$day.$month.${value.year}';
+  }
+}
+
+/// Пометка источника операции.
+class _SourceBadge extends StatelessWidget {
+  const _SourceBadge({required this.isTest});
+
+  final bool isTest;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = isTest
+        ? theme.colorScheme.primary
+        : theme.colorScheme.secondary;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        isTest ? 'учебная' : 'моя',
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 }

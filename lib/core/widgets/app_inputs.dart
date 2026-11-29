@@ -125,6 +125,45 @@ class AppValidatedField extends StatelessWidget {
   }
 }
 
+/// Переключатель из двух и более вариантов.
+///
+/// Используется там, где выбор меняет только отображение: период итогов,
+/// тип операции. Для выбора внутри формы есть [AppDropdownField].
+class AppSegmentedField<T> extends StatelessWidget {
+  const AppSegmentedField({
+    super.key,
+    required this.value,
+    required this.segments,
+    required this.onChanged,
+  });
+
+  final T value;
+
+  /// Пары «значение — подпись» в порядке показа.
+  final List<(T value, String label)> segments;
+
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<T>(
+        segments: [
+          for (final segment in segments)
+            ButtonSegment<T>(
+              value: segment.$1,
+              label: Text(segment.$2),
+            ),
+        ],
+        selected: {value},
+        showSelectedIcon: false,
+        onSelectionChanged: (selection) => onChanged(selection.first),
+      ),
+    );
+  }
+}
+
 /// Поле выбора значения из списка.
 class AppDropdownField<T> extends StatelessWidget {
   const AppDropdownField({
