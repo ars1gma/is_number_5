@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../constants/app_sizes.dart';
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_semantic_colors.dart';
 
 /// Базовая карточка приложения.
 class AppCard extends StatelessWidget {
@@ -68,10 +69,15 @@ class InsightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final semantics = AppSemanticColors.of(context);
 
     return AppCard(
-      backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.06),
-      borderColor: theme.colorScheme.primary.withValues(alpha: 0.20),
+      backgroundColor: theme.colorScheme.primary.withValues(
+        alpha: AppOpacity.selected,
+      ),
+      borderColor: theme.colorScheme.primary.withValues(
+        alpha: AppOpacity.outline,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -79,7 +85,7 @@ class InsightCard extends StatelessWidget {
             children: [
               Icon(
                 Icons.lightbulb_outline,
-                size: 20,
+                size: AppIconSize.md,
                 color: theme.colorScheme.primary,
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -101,13 +107,13 @@ class InsightCard extends StatelessWidget {
           _InsightRow(
             label: 'Почему это важно',
             text: whyItMatters,
-            color: AppColors.warning,
+            color: semantics.warningText,
           ),
           const SizedBox(height: AppSpacing.sm),
           _InsightRow(
             label: 'Что можно попробовать',
             text: suggestion,
-            color: AppColors.accent,
+            color: semantics.accentText,
           ),
           if (onDetails != null) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -162,7 +168,7 @@ class _InsightRow extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpacing.xxs),
               Text(text, style: theme.textTheme.bodyMedium),
             ],
           ),

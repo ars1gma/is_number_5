@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/app_state.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/profile_type.dart';
 import '../../../core/widgets/app_buttons.dart';
@@ -46,7 +47,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const SizedBox(height: AppSpacing.lg),
                   Icon(
                     Icons.savings_outlined,
-                    size: 56,
+                    size: AppIconSize.lg,
                     color: theme.colorScheme.primary,
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -140,7 +141,7 @@ class _ProfileOption extends StatelessWidget {
       onTap: onTap,
       borderColor: selected ? theme.colorScheme.primary : null,
       backgroundColor: selected
-          ? theme.colorScheme.primary.withValues(alpha: 0.06)
+          ? theme.colorScheme.primary.withValues(alpha: AppOpacity.selected)
           : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

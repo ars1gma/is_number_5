@@ -28,9 +28,8 @@ class AppPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = isLoading
-        ? const SizedBox(
-            height: 20,
-            width: 20,
+        ? const SizedBox.square(
+            dimension: AppIconSize.md,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
         : Row(
@@ -38,7 +37,7 @@ class AppPrimaryButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 20),
+                Icon(icon, size: AppIconSize.md),
                 const SizedBox(width: AppSpacing.sm),
               ],
               Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
@@ -78,7 +77,7 @@ class AppSecondaryButton extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 20),
+            Icon(icon, size: AppIconSize.md),
             const SizedBox(width: AppSpacing.sm),
           ],
           Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),

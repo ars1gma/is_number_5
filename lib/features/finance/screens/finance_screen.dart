@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../app/app_state.dart';
 import '../../../app/router.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/transaction_type.dart';
 import '../../../core/database/models/transaction.dart';
@@ -347,15 +348,15 @@ class _OperationTile extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: AppControlSize.leadingBox,
+            height: AppControlSize.leadingBox,
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
+              color: accent.withValues(alpha: AppOpacity.tint),
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Icon(
               isIncome ? Icons.arrow_downward : Icons.arrow_upward,
-              size: 20,
+              size: AppIconSize.md,
               color: accent,
             ),
           ),
@@ -372,7 +373,7 @@ class _OperationTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Row(
                   children: [
                     _SourceBadge(isTest: operation.isTestOperation),
@@ -404,7 +405,7 @@ class _OperationTile extends StatelessWidget {
             IconButton(
               tooltip: 'Удалить',
               onPressed: onDelete,
-              icon: const Icon(Icons.delete_outline, size: 20),
+              icon: const Icon(Icons.delete_outline, size: AppIconSize.md),
             ),
         ],
       ),
@@ -432,9 +433,12 @@ class _SourceBadge extends StatelessWidget {
         : theme.colorScheme.secondary;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: AppOpacity.tint),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(

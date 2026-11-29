@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_sizes.dart';
 import 'app_colors.dart';
+import 'app_semantic_colors.dart';
 import 'app_text_styles.dart';
 
 /// Тема приложения.
 ///
 /// Все экраны используют цвета, отступы и текстовые стили отсюда, чтобы
-/// оформление не расходилось между разделами.
+/// оформление не расходилось между разделами. Компонентные темы заполнены
+/// намеренно: экран не должен настраивать вид кнопки, карточки или поля ввода
+/// сам.
 abstract final class AppTheme {
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
@@ -31,9 +34,13 @@ abstract final class AppTheme {
     ).copyWith(
       primary: AppColors.primaryLight,
       onPrimary: AppColors.primaryDark,
-      secondary: AppColors.accent,
+      // В тёмной теме зелёный должен быть светлее: светлый оттенок на тёмном
+      // фоне читается, а базовый [AppColors.accent] — нет. Значение берём из
+      // смысловых цветов, чтобы роль `secondary` и расширение темы не
+      // расходились между собой.
+      secondary: AppSemanticColors.dark.accent,
       surface: AppColors.darkSurface,
-      error: AppColors.error,
+      error: AppColors.darkError,
     );
 
     return _base(scheme, isDark: true);
@@ -46,6 +53,14 @@ abstract final class AppTheme {
         : AppColors.textSecondary;
     final border = isDark ? AppColors.darkBorder : AppColors.border;
     final scaffold = isDark ? AppColors.darkBackground : AppColors.background;
+    final surface = isDark ? AppColors.darkSurface : AppColors.surface;
+    final surfaceMuted = isDark
+        ? AppColors.darkSurfaceMuted
+        : AppColors.surfaceMuted;
+    final disabled = isDark
+        ? AppColors.darkTextDisabled
+        : AppColors.textDisabled;
+    final semantics = isDark ? AppSemanticColors.dark : AppSemanticColors.light;
 
     final textTheme = TextTheme(
       headlineMedium: AppTextStyles.headline.copyWith(color: textColor),
@@ -56,14 +71,27 @@ abstract final class AppTheme {
       bodyMedium: AppTextStyles.body.copyWith(color: textColor),
       bodySmall: AppTextStyles.caption.copyWith(color: secondaryText),
       labelLarge: AppTextStyles.button,
+      labelMedium: AppTextStyles.label.copyWith(color: secondaryText),
       labelSmall: AppTextStyles.caption.copyWith(color: secondaryText),
+      displaySmall: AppTextStyles.number.copyWith(color: textColor),
+    );
+
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderSide: BorderSide(color: border),
+    );
+
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
     );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffold,
+      disabledColor: disabled,
       textTheme: textTheme,
+      extensions: <ThemeExtension<dynamic>>[semantics],
       appBarTheme: AppBarThemeData(
         backgroundColor: scaffold,
         foregroundColor: textColor,
@@ -73,7 +101,7 @@ abstract final class AppTheme {
         titleTextStyle: AppTextStyles.title.copyWith(color: textColor),
       ),
       cardTheme: CardThemeData(
-        color: isDark ? AppColors.darkSurface : AppColors.surface,
+        color: surface,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
@@ -81,78 +109,117 @@ abstract final class AppTheme {
           side: BorderSide(color: border),
         ),
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        titleTextStyle: AppTextStyles.headline.copyWith(color: textColor),
+        contentTextStyle: AppTextStyles.body.copyWith(color: secondaryText),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.lg),
+          ),
+        ),
+      ),
       dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(AppControlSize.buttonHeight),
           textStyle: AppTextStyles.button,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
+          shape: buttonShape,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(AppControlSize.buttonHeight),
           textStyle: AppTextStyles.button,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
+          shape: buttonShape,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(AppControlSize.buttonHeight),
           textStyle: AppTextStyles.button,
           side: BorderSide(color: border),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
+          shape: buttonShape,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(textStyle: AppTextStyles.button),
       ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        extendedTextStyle: AppTextStyles.button,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          selectedBackgroundColor: scheme.primary.withValues(
+            alpha: AppOpacity.tint,
+          ),
+          // В светлой теме основной цвет тёмный, в тёмной — светлый,
+          // поэтому подпись выбранного сегмента всегда берём из схемы.
+          selectedForegroundColor: scheme.primary,
+          side: BorderSide(color: border),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          textStyle: AppTextStyles.subtitle,
+        ),
+      ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
-        fillColor: isDark ? AppColors.darkSurfaceMuted : AppColors.surface,
+        fillColor: isDark ? surfaceMuted : surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.md,
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: BorderSide(color: border),
+        labelStyle: AppTextStyles.body.copyWith(color: secondaryText),
+        floatingLabelStyle: AppTextStyles.caption.copyWith(
+          color: scheme.primary,
+          fontWeight: FontWeight.w600,
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: BorderSide(color: border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+        hintStyle: AppTextStyles.body.copyWith(color: disabled),
+        helperStyle: AppTextStyles.caption.copyWith(color: secondaryText),
+        errorStyle: AppTextStyles.caption.copyWith(color: semantics.error),
+        counterStyle: AppTextStyles.caption.copyWith(color: secondaryText),
+        border: fieldBorder,
+        enabledBorder: fieldBorder,
+        focusedBorder: fieldBorder.copyWith(
           borderSide: BorderSide(color: scheme.primary, width: 2),
         ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: BorderSide(color: scheme.error),
+        errorBorder: fieldBorder.copyWith(
+          borderSide: BorderSide(color: semantics.error),
         ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: BorderSide(color: scheme.error, width: 2),
+        focusedErrorBorder: fieldBorder.copyWith(
+          borderSide: BorderSide(color: semantics.error, width: 2),
+        ),
+        disabledBorder: fieldBorder.copyWith(
+          borderSide: BorderSide(
+            color: disabled.withValues(alpha: AppOpacity.disabled),
+          ),
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
-        linearTrackColor: isDark
-            ? AppColors.darkSurfaceMuted
-            : AppColors.primaryLight,
+        linearTrackColor: isDark ? surfaceMuted : AppColors.primaryLight,
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: isDark ? AppColors.darkSurface : AppColors.surface,
-        indicatorColor: scheme.primary.withValues(alpha: 0.14),
+        backgroundColor: surface,
+        indicatorColor: scheme.primary.withValues(alpha: AppOpacity.navigation),
         elevation: 0,
-        height: 68,
+        height: AppControlSize.navigationBar,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => AppTextStyles.caption.copyWith(
@@ -171,11 +238,7 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ),
-      listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-      ),
+      listTileTheme: ListTileThemeData(shape: buttonShape),
     );
   }
 }

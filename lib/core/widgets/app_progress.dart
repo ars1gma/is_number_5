@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../constants/app_sizes.dart';
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_semantic_colors.dart';
 import '../utils/money.dart';
 
 /// Индикатор прогресса цели: полоса, процент и подписи сумм.
@@ -27,7 +28,9 @@ class GoalProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final reached = percent >= 100;
-    final color = reached ? AppColors.accent : theme.colorScheme.primary;
+    final color = reached
+        ? AppSemanticColors.of(context).accent
+        : theme.colorScheme.primary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -36,9 +39,11 @@ class GoalProgressBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.pill),
           child: LinearProgressIndicator(
             value: value,
-            minHeight: 8,
+            minHeight: AppControlSize.progressBar,
             color: color,
-            backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
+            backgroundColor: theme.colorScheme.primary.withValues(
+              alpha: AppOpacity.tint,
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -88,9 +93,11 @@ class LearningProgressBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.pill),
           child: LinearProgressIndicator(
             value: value,
-            minHeight: 8,
-            color: AppColors.accent,
-            backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
+            minHeight: AppControlSize.progressBar,
+            color: AppSemanticColors.of(context).accent,
+            backgroundColor: theme.colorScheme.primary.withValues(
+              alpha: AppOpacity.tint,
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),

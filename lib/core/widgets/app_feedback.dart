@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../constants/app_sizes.dart';
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_semantic_colors.dart';
 import 'app_buttons.dart';
 
 /// Тон сообщения, определяющий цвет и иконку.
@@ -28,24 +29,46 @@ class AppInlineMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (color, icon) = switch (tone) {
-      AppMessageTone.info => (AppColors.info, Icons.info_outline),
-      AppMessageTone.success => (AppColors.success, Icons.check_circle_outline),
-      AppMessageTone.warning => (AppColors.warning, Icons.warning_amber),
-      AppMessageTone.error => (AppColors.error, Icons.error_outline),
+    final semantics = AppSemanticColors.of(context);
+
+    // Заливка берётся из базового тона, а иконка и заголовок — из тона,
+    // который читается как текст: у жёлтого и зелёного они разные.
+    final (fill, textColor, icon) = switch (tone) {
+      AppMessageTone.info => (
+        semantics.info,
+        semantics.info,
+        Icons.info_outline,
+      ),
+      AppMessageTone.success => (
+        semantics.accent,
+        semantics.accentText,
+        Icons.check_circle_outline,
+      ),
+      AppMessageTone.warning => (
+        semantics.warning,
+        semantics.warningText,
+        Icons.warning_amber,
+      ),
+      AppMessageTone.error => (
+        semantics.error,
+        semantics.error,
+        Icons.error_outline,
+      ),
     };
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: fill.withValues(alpha: AppOpacity.message),
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
+        border: Border.all(
+          color: fill.withValues(alpha: AppOpacity.messageBorder),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: color),
+          Icon(icon, size: AppIconSize.md, color: textColor),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
@@ -54,7 +77,9 @@ class AppInlineMessage extends StatelessWidget {
                 if (title != null) ...[
                   Text(
                     title!,
-                    style: theme.textTheme.titleSmall?.copyWith(color: color),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: textColor,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                 ],
@@ -103,7 +128,7 @@ class AppEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: theme.colorScheme.primary),
+            Icon(icon, size: AppIconSize.lg, color: theme.colorScheme.primary),
             const SizedBox(height: AppSpacing.md),
             Text(
               title,
@@ -159,10 +184,10 @@ class AppErrorScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.error_outline,
-                  size: 56,
-                  color: AppColors.error,
+                  size: AppIconSize.lg,
+                  color: AppSemanticColors.of(context).error,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(

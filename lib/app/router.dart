@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../core/constants/app_sizes.dart';
 import '../features/finance/screens/add_transaction_screen.dart';
 import '../features/finance/screens/finance_screen.dart';
 import '../features/goals/screens/goal_form_screen.dart';
@@ -167,12 +168,12 @@ GoRouter createRouter({Listenable? refreshListenable}) {
       appBar: AppBar(title: const Text('Страница не найдена')),
       body: Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('Такого экрана нет.'),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.md),
               FilledButton(
                 onPressed: () => context.go(AppRoutes.home),
                 child: const Text('На главную'),

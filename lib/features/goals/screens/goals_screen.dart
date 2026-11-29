@@ -205,7 +205,7 @@ class _GoalCard extends StatelessWidget {
               children: [
                 Icon(
                   Icons.event_outlined,
-                  size: 16,
+                  size: AppIconSize.sm,
                   color: theme.textTheme.bodySmall?.color,
                 ),
                 const SizedBox(width: AppSpacing.xs),

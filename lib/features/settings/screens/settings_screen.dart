@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/app_state.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/profile_type.dart';
 import '../../../core/widgets/app_buttons.dart';
@@ -86,7 +87,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ? theme.colorScheme.primary
                   : null,
               backgroundColor: type == current
-                  ? theme.colorScheme.primary.withValues(alpha: 0.06)
+                  ? theme.colorScheme.primary.withValues(
+                      alpha: AppOpacity.selected,
+                    )
                   : null,
               child: Row(
                 children: [
