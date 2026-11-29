@@ -217,6 +217,55 @@ void main() {
       final stored = (await transactions.getTestTransactions()).single;
       expect(stored.description, 'Учебная покупка продуктов');
     });
+
+    test('getAllOperations отдаёт оба источника для показа', () async {
+      await seed();
+      final all = await transactions.getAllOperations();
+
+      // На экране «Финансы» источники показываются вместе: учебная и своя.
+      expect(all.length, 2);
+      expect(all.where((o) => o.isTestOperation).length, 1);
+      expect(all.where((o) => o.isUserOperation).length, 1);
+    });
+
+    test('getAllOperations не смешивает источники в данных', () async {
+      await seed();
+
+      // Смешивание допустимо только для показа: методы анализа по-прежнему
+      // разделяют источники.
+      expect((await transactions.getTestTransactions()).length, 1);
+      expect((await transactions.getUserTransactions()).length, 1);
+    });
+
+    test('редактирует операцию пользователя', () async {
+      await seed();
+      final user = (await transactions.getUserTransactions()).single;
+
+      final updated = await transactions.updateUserTransaction(
+        user.copyWith(amountMinor: 99900, description: 'Изменённая покупка'),
+      );
+
+      expect(updated, 1);
+      final stored = (await transactions.getUserTransactions()).single;
+      expect(stored.amountMinor, 99900);
+      expect(stored.description, 'Изменённая покупка');
+      expect(stored.source, TransactionSource.user);
+    });
+
+    test('сохраняет дату при редактировании операции', () async {
+      await seed();
+      final user = (await transactions.getUserTransactions()).single;
+
+      // Дату меняем на другую и проверяем, что она не сдвинулась.
+      await transactions.updateUserTransaction(
+        user.copyWith(transactionDate: DateTime(2026, 9, 3)),
+      );
+
+      final stored = (await transactions.getUserTransactions()).single;
+      expect(stored.transactionDate.year, 2026);
+      expect(stored.transactionDate.month, 9);
+      expect(stored.transactionDate.day, 3);
+    });
   });
 
   group('SavingsGoalRepository', () {

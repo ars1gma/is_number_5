@@ -19,10 +19,19 @@ import '../../../core/widgets/app_inputs.dart';
 /// Операция всегда сохраняется с источником `USER`: она нужна для личного
 /// учёта и не попадает в финансовые подсказки.
 class AddTransactionScreen extends StatefulWidget {
-  const AddTransactionScreen({super.key, required this.initialTypeCode});
+  const AddTransactionScreen({
+    super.key,
+    this.initialTypeCode = 'expense',
+    this.transactionId,
+  });
 
-  /// `income` или `expense`, полученные из адреса.
+  /// `income` или `expense`, полученные из адреса. Используется при создании.
   final String initialTypeCode;
+
+  /// Если задан, экран открывается на редактирование существующей операции.
+  final int? transactionId;
+
+  bool get isEditing => transactionId != null;
 
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
@@ -37,6 +46,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   TransactionCategory? _category;
   DateTime _date = DateTime.now();
   bool _saving = false;
+  bool _loading = false;
+  String? _loadError;
+
+  /// Операция, которую редактируем. Нужна, чтобы сохранить её идентификатор.
+  Transaction? _editing;
 
   @override
   void initState() {
@@ -45,6 +59,49 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ? TransactionType.income
         : TransactionType.expense;
     _category = TransactionCategory.forType(_type).first;
+    if (widget.isEditing) {
+      _loading = true;
+      _loadOperation();
+    }
+  }
+
+  /// Подставляет данные операции в форму.
+  Future<void> _loadOperation() async {
+    try {
+      final operation = await context
+          .read<AppState>()
+          .transactions
+          .getById(widget.transactionId!);
+
+      if (!mounted) return;
+
+      // Редактировать можно только свои операции: учебные сценарии должны
+      // оставаться неизменными.
+      if (operation == null || !operation.isUserOperation) {
+        setState(() {
+          _loading = false;
+          _loadError = 'Операция не найдена или недоступна для изменения';
+        });
+        return;
+      }
+
+      setState(() {
+        _editing = operation;
+        _type = operation.type;
+        _category = operation.category;
+        _date = operation.transactionDate;
+        _amountController.text = Money.toEditableString(operation.amountMinor);
+        _descriptionController.text = operation.description;
+        _loading = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = 'Не удалось загрузить операцию: $error';
+        });
+      }
+    }
   }
 
   @override
@@ -92,6 +149,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     setState(() => _saving = true);
 
     final operation = Transaction(
+      // При изменении сохраняем исходный идентификатор, иначе репозиторий
+      // вставит новую запись вместо обновления.
+      id: _editing?.id,
       amountMinor: Money.parseToMinor(_amountController.text)!,
       currency: defaultCurrency,
       type: _type,
@@ -101,12 +161,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           : _descriptionController.text.trim(),
       transactionDate: _date,
       source: TransactionSource.user,
+      createdAt: _editing?.createdAt,
     );
 
     try {
-      await context.read<AppState>().transactions.createUserTransaction(
-        operation,
-      );
+      final repository = context.read<AppState>().transactions;
+      if (widget.isEditing) {
+        await repository.updateUserTransaction(operation);
+      } else {
+        await repository.createUserTransaction(operation);
+      }
       if (mounted) context.pop(true);
     } catch (error) {
       if (mounted) {
@@ -127,9 +191,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isIncome ? 'Новый доход' : 'Новый расход'),
+        title: Text(
+          widget.isEditing
+              ? (isIncome ? 'Изменить доход' : 'Изменить расход')
+              : (isIncome ? 'Новый доход' : 'Новый расход'),
+        ),
       ),
-      body: Form(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _loadError != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Text(_loadError!, textAlign: TextAlign.center),
+              ),
+            )
+          : Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.screenHorizontal),

@@ -42,6 +42,20 @@ class TransactionRepository {
     return rows.map(Transaction.fromMap).toList();
   }
 
+  /// Учебные и пользовательские операции вместе — **только для показа**.
+  ///
+  /// На экране «Финансы» источники не разделяются, чтобы было проще проверять
+  /// интерфейс. При этом анализатор подсказок обязан по-прежнему получать
+  /// только [getTestTransactions]: смешивание допустимо на экране, но не в
+  /// данных. Порядок: сначала новые по дате.
+  Future<List<Transaction>> getAllOperations() async {
+    final rows = await _db.query(
+      'transactions',
+      orderBy: 'transaction_date DESC, source DESC, id DESC',
+    );
+    return rows.map(Transaction.fromMap).toList();
+  }
+
   /// Операция по идентификатору.
   Future<Transaction?> getById(int id) async {
     final rows = await _db.query(
