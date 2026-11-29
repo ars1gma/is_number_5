@@ -37,3 +37,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Учебный контент — обычные данные: правятся без изменения Dart-кода.
+  assets:
+    - assets/content/

@@ -10,6 +10,7 @@ import '../core/database/repositories/savings_goal_repository.dart';
 import '../core/database/repositories/transaction_repository.dart';
 import '../core/database/seeders/learning_content_seeder.dart';
 import '../core/insights/insight_service.dart';
+import '../features/learning/data/learning_content_source.dart';
 import '../features/learning/data/learning_repositories.dart';
 
 /// Состояние готовности приложения.
@@ -29,9 +30,15 @@ enum AppStatus {
 /// Намеренно простой: [ChangeNotifier] достаточно для размера MVP, а
 /// дополнительная библиотека реактивного состояния не нужна.
 class AppState extends ChangeNotifier {
-  AppState({AppDatabase? database}) : _database = database ?? AppDatabase();
+  AppState({AppDatabase? database, LearningContentSource? contentSource})
+      : _database = database ?? AppDatabase(),
+        _contentSource = contentSource ?? const AssetLearningContentSource();
 
   final AppDatabase _database;
+
+  /// Откуда берётся учебный контент. По умолчанию — встроенный JSON-ассет;
+  /// тесты и будущие источники подставляют своё.
+  final LearningContentSource _contentSource;
 
   AppStatus _status = AppStatus.loading;
   Object? _startupError;
@@ -97,9 +104,11 @@ class AppState extends ChangeNotifier {
       _insights = InsightService(db);
       _learningContentRepository = SqliteLearningContentRepository(db);
       _learningProgressRepository = SqliteLearningProgressRepository(db);
-      // Контент лежит в Dart-константах. Повторная загрузка идемпотентна по
-      // slug и не трогает lesson_progress.
-      await LearningContentSeeder(db).seed();
+      // Контент лежит в JSON-ассете (`assets/content/`). Загрузка по slug
+      // идемпотентна, приводит базу к текущему набору и не трогает
+      // `lesson_progress` уроков, которые остались в наборе.
+      final content = await _contentSource.load();
+      await LearningContentSeeder(db).seed(content);
       _profile = await _profileRepository!.ensureLocalProfile();
       _status = AppStatus.ready;
     } catch (error) {

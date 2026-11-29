@@ -96,8 +96,11 @@ class LessonContent {
     required this.theory,
     required this.orderIndex,
     required this.questions,
-    this.completionThreshold = 60,
+    this.completionThreshold = defaultCompletionThreshold,
   });
+
+  /// Порог прохождения по умолчанию, если урок не задал свой.
+  static const int defaultCompletionThreshold = 60;
 
   final String slug;
   final String title;
