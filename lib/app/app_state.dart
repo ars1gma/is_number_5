@@ -112,6 +112,11 @@ class AppState extends ChangeNotifier {
   /// Повторная попытка после ошибки запуска.
   Future<void> retry() => initialize();
 
+  /// Сообщает слушателям, что прогресс обучения изменился.
+  ///
+  /// Обёртка нужна экранам: `notifyListeners` защищённый метод.
+  void notifyLearningChanged() => _safeNotify();
+
   /// Сохраняет выбранный профиль и завершает онбординг.
   Future<void> completeOnboarding(ProfileType type) async {
     final repository = _profileRepository;

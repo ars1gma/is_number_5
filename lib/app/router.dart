@@ -11,6 +11,7 @@ import '../features/learning/screens/lesson_play_screen.dart';
 import '../features/learning/screens/lesson_result_screen.dart';
 import '../features/learning/screens/learning_map_screen.dart';
 import '../features/learning/screens/theory_screen.dart';
+import '../features/learning/session/lesson_result.dart';
 import '../features/onboarding/screens/onboarding_screen.dart';
 import '../features/settings/screens/settings_screen.dart';
 import 'app_state.dart';
@@ -115,12 +116,17 @@ GoRouter createRouter() {
                       ),
                       GoRoute(
                         path: 'result',
-                        builder: (context, state) => LessonResultScreen(
-                          lessonSlug: state.pathParameters['slug'] ?? '',
-                          score: int.tryParse(
-                            state.uri.queryParameters['score'] ?? '',
-                          ),
-                        ),
+                        builder: (context, state) {
+                          final result = state.extra;
+                          if (result is LessonResult) {
+                            return LessonResultScreen(result: result);
+                          }
+                          return const Scaffold(
+                            body: Center(
+                              child: Text('Результат урока недоступен'),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
