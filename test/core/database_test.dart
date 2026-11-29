@@ -1,0 +1,385 @@
+import 'package:finance_assistant/core/constants/profile_type.dart';
+import 'package:finance_assistant/core/constants/transaction_category.dart';
+import 'package:finance_assistant/core/constants/transaction_type.dart';
+import 'package:finance_assistant/core/database/app_database.dart';
+import 'package:finance_assistant/core/database/models/savings_goal.dart';
+import 'package:finance_assistant/core/database/models/transaction.dart';
+import 'package:finance_assistant/core/database/repositories/profile_repository.dart';
+import 'package:finance_assistant/core/database/repositories/savings_goal_repository.dart';
+import 'package:finance_assistant/core/database/repositories/transaction_repository.dart';
+import 'package:finance_assistant/core/insights/insight_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+// sqflite экспортирует собственный класс Transaction (транзакция базы данных).
+// Он не нужен в тестах, а имя пересекается с моделью операции.
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Transaction;
+
+void main() {
+  setUpAll(() {
+    // sqflite работает только на устройстве, поэтому в тестах используется
+    // ffi-реализация: та же схема, но база в памяти.
+    sqfliteFfiInit();
+  });
+
+  late Database db;
+  late ProfileRepository profiles;
+  late TransactionRepository transactions;
+  late SavingsGoalRepository goals;
+
+  setUp(() async {
+    db = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(
+        version: AppDatabase.schemaVersion,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, version) async {
+          for (final statement in AppDatabase.createStatements) {
+            await db.execute(statement);
+          }
+        },
+      ),
+    );
+    profiles = ProfileRepository(db);
+    transactions = TransactionRepository(db);
+    goals = SavingsGoalRepository(db);
+  });
+
+  tearDown(() async => db.close());
+
+  group('Схема базы данных', () {
+    test('создаёт все таблицы приложения', () async {
+      final rows = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table'",
+      );
+      final names = rows.map((row) => row['name'] as String).toSet();
+
+      expect(
+        names,
+        containsAll([
+          'profiles',
+          'transactions',
+          'savings_goals',
+          'courses',
+          'modules',
+          'lessons',
+          'questions',
+          'answer_options',
+          'lesson_progress',
+          'achievements',
+          'user_achievements',
+          'insight_templates',
+          'insight_history',
+        ]),
+      );
+    });
+
+    test('хранит сумму операции целым числом', () async {
+      final columns = await db.rawQuery('PRAGMA table_info(transactions)');
+      final amount = columns.firstWhere((c) => c['name'] == 'amount');
+      expect(amount['type'], 'INTEGER');
+    });
+  });
+
+  group('ProfileRepository', () {
+    test('создаёт локальный профиль один раз', () async {
+      final first = await profiles.ensureLocalProfile();
+      final second = await profiles.ensureLocalProfile();
+      expect(first.id, second.id);
+      expect(first.onboardingCompleted, isFalse);
+
+      final count = await db.query('profiles');
+      expect(count.length, 1);
+    });
+
+    test('сохраняет профиль и факт онбординга', () async {
+      await profiles.ensureLocalProfile();
+      await profiles.updateProfileType(ProfileType.beginnerSaver);
+      await profiles.completeOnboarding();
+
+      final stored = await profiles.getLocalProfile();
+      expect(stored?.profileType, ProfileType.beginnerSaver);
+      expect(stored?.onboardingCompleted, isTrue);
+    });
+
+    test('восстанавливает профиль из базы', () async {
+      await profiles.ensureLocalProfile();
+      await profiles.updateProfileType(ProfileType.beginnerSpecialist);
+
+      final reloaded = await ProfileRepository(db).getLocalProfile();
+      expect(reloaded?.profileType, ProfileType.beginnerSpecialist);
+    });
+  });
+
+  group('TransactionRepository: разделение TEST и USER', () {
+    Future<void> seed() async {
+      await transactions.insertTestTransactions([
+        Transaction(
+          amountMinor: 50000,
+          currency: 'EUR',
+          type: TransactionType.expense,
+          category: TransactionCategory.food,
+          description: 'Учебная покупка продуктов',
+          transactionDate: DateTime(2026, 10, 1),
+          source: TransactionSource.test,
+          scenarioId: 'student_basic',
+        ),
+      ]);
+      await transactions.createUserTransaction(
+        Transaction(
+          amountMinor: 12345,
+          currency: 'EUR',
+          type: TransactionType.expense,
+          category: TransactionCategory.entertainment,
+          description: 'Моя покупка',
+          transactionDate: DateTime(2026, 10, 2),
+          source: TransactionSource.user,
+        ),
+      );
+    }
+
+    test('возвращает только учебные операции для анализа', () async {
+      await seed();
+      final test = await transactions.getTestTransactions();
+      expect(test.length, 1);
+      expect(test.single.description, 'Учебная покупка продуктов');
+      expect(test.single.isTestOperation, isTrue);
+    });
+
+    test('возвращает только операции пользователя для личного учёта', () async {
+      await seed();
+      final user = await transactions.getUserTransactions();
+      expect(user.length, 1);
+      expect(user.single.description, 'Моя покупка');
+      expect(user.single.isUserOperation, isTrue);
+    });
+
+    test('принудительно ставит source=USER при создании', () async {
+      await transactions.createUserTransaction(
+        Transaction(
+          amountMinor: 100,
+          currency: 'EUR',
+          type: TransactionType.income,
+          category: TransactionCategory.gift,
+          description: 'Подарок',
+          transactionDate: DateTime(2026, 10, 3),
+          // Намеренно передаём неверный источник: репозиторий обязан
+          // перезаписать его, иначе операция попадёт в анализ.
+          source: TransactionSource.test,
+          scenarioId: 'student_basic',
+        ),
+      );
+
+      final user = await transactions.getUserTransactions();
+      expect(user.single.source, TransactionSource.user);
+      expect(user.single.scenarioId, isNull);
+
+      final test = await transactions.getTestTransactions();
+      expect(test, isEmpty);
+    });
+
+    test('не создаёт дубликаты учебных операций при повторной загрузке', () async {
+      final operation = Transaction(
+        amountMinor: 50000,
+        currency: 'EUR',
+        type: TransactionType.expense,
+        category: TransactionCategory.food,
+        description: 'Учебная покупка продуктов',
+        transactionDate: DateTime(2026, 10, 1),
+        source: TransactionSource.test,
+        scenarioId: 'student_basic',
+      );
+
+      final first = await transactions.insertTestTransactions([operation]);
+      final second = await transactions.insertTestTransactions([operation]);
+
+      expect(first, 1);
+      expect(second, 0);
+      expect((await transactions.getTestTransactions()).length, 1);
+    });
+
+    test('не удаляет учебные операции при очистке данных пользователя', () async {
+      await seed();
+      await transactions.deleteAllUserTransactions();
+
+      expect(await transactions.getUserTransactions(), isEmpty);
+      expect((await transactions.getTestTransactions()).length, 1);
+    });
+
+    test('не позволяет изменить учебную операцию', () async {
+      await seed();
+      final testOperation = (await transactions.getTestTransactions()).single;
+
+      final updated = await transactions.updateUserTransaction(
+        testOperation.copyWith(description: 'Изменено'),
+      );
+
+      expect(updated, 0);
+      final stored = (await transactions.getTestTransactions()).single;
+      expect(stored.description, 'Учебная покупка продуктов');
+    });
+  });
+
+  group('SavingsGoalRepository', () {
+    test('сохраняет и читает цель', () async {
+      final id = await goals.create(
+        SavingsGoal(
+          title: 'Поездка',
+          targetAmountMinor: 80000,
+          currentAmountMinor: 20000,
+          currency: 'EUR',
+          targetDate: DateTime(2027, 6, 1),
+        ),
+      );
+
+      final stored = await goals.getById(id);
+      expect(stored, isNotNull);
+      expect(stored!.title, 'Поездка');
+      expect(stored.progress.percent, 25);
+      expect(stored.targetDate, DateTime(2027, 6, 1));
+    });
+
+    test('поддерживает несколько целей одновременно', () async {
+      await goals.create(
+        SavingsGoal(
+          title: 'Первая',
+          targetAmountMinor: 10000,
+          currentAmountMinor: 0,
+          currency: 'EUR',
+        ),
+      );
+      await goals.create(
+        SavingsGoal(
+          title: 'Вторая',
+          targetAmountMinor: 20000,
+          currentAmountMinor: 0,
+          currency: 'EUR',
+        ),
+      );
+
+      expect((await goals.getAll()).length, 2);
+      expect(await goals.countActive(), 2);
+    });
+
+    test('помечает цель достигнутой при полной сумме', () async {
+      final id = await goals.create(
+        SavingsGoal(
+          title: 'Резерв',
+          targetAmountMinor: 10000,
+          currentAmountMinor: 0,
+          currency: 'EUR',
+        ),
+      );
+
+      await goals.updateCurrentAmount(id, 10000);
+      final stored = await goals.getById(id);
+      expect(stored?.status, SavingsGoalStatus.completed);
+      expect(stored?.progress.percent, 100);
+    });
+
+    test('обновляет и удаляет цель', () async {
+      final id = await goals.create(
+        SavingsGoal(
+          title: 'Цель',
+          targetAmountMinor: 10000,
+          currentAmountMinor: 0,
+          currency: 'EUR',
+        ),
+      );
+      final goal = (await goals.getById(id))!;
+
+      await goals.update(goal.copyWith(title: 'Новая цель'));
+      expect((await goals.getById(id))?.title, 'Новая цель');
+
+      await goals.delete(id);
+      expect(await goals.getById(id), isNull);
+    });
+
+    test('не сохраняет цель с нулевой суммой', () async {
+      // Ограничение CHECK в схеме защищает от деления на ноль в прогрессе.
+      expect(
+        () => goals.create(
+          SavingsGoal(
+            title: 'Некорректная',
+            targetAmountMinor: 0,
+            currentAmountMinor: 0,
+            currency: 'EUR',
+          ),
+        ),
+        throwsA(isA<DatabaseException>()),
+      );
+    });
+  });
+
+  group('InsightService: подсказки зависят только от профиля', () {
+    test('возвращает подсказку для каждого профиля', () async {
+      final service = InsightService(db);
+      for (final profile in ProfileType.values) {
+        final insight = await service.selectFor(profile);
+        expect(insight, isNotNull, reason: 'нет подсказки для ${profile.code}');
+        expect(insight!.profileType, profile);
+      }
+    });
+
+    test('не меняет подсказку из-за операций и целей', () async {
+      final service = InsightService(db);
+      final before = await service.selectFor(ProfileType.student);
+
+      // Добавляем пользовательские операции и цель: подсказка должна
+      // остаться той же, потому что выбор зависит только от профиля.
+      await transactions.createUserTransaction(
+        Transaction(
+          amountMinor: 999999,
+          currency: 'EUR',
+          type: TransactionType.expense,
+          category: TransactionCategory.shopping,
+          description: 'Крупная покупка',
+          transactionDate: DateTime(2026, 10, 5),
+          source: TransactionSource.user,
+        ),
+      );
+      await goals.create(
+        SavingsGoal(
+          title: 'Цель',
+          targetAmountMinor: 500000,
+          currentAmountMinor: 490000,
+          currency: 'EUR',
+        ),
+      );
+
+      final after = await service.selectFor(ProfileType.student);
+      expect(after!.code, before!.code);
+    });
+
+    test('записывает историю показа', () async {
+      final service = InsightService(db);
+      final insight = (await service.selectFor(ProfileType.beginnerSaver))!;
+
+      await service.recordShown(insight);
+
+      final lastShown = await service.lastShownAt(insight.code);
+      expect(lastShown, isNotNull);
+    });
+
+    test('не повторяет недавно показанную подсказку', () async {
+      final service = InsightService(db, cooldown: const Duration(days: 3));
+      final first = (await service.selectFor(ProfileType.beginnerSaver))!;
+      await service.recordShown(first);
+
+      final second = await service.selectFor(ProfileType.beginnerSaver);
+      expect(second!.code, isNot(first.code));
+    });
+
+    test('возвращает показанную подсказку, если альтернатив нет', () async {
+      // Для профиля студента каталог не пуст, поэтому проверяем поведение
+      // на кулдауне: показываем все подсказки и убеждаемся, что ответ есть.
+      final service = InsightService(db);
+      final insights = <String>{};
+      for (var i = 0; i < 6; i++) {
+        final insight = await service.selectFor(ProfileType.student);
+        expect(insight, isNotNull);
+        insights.add(insight!.code);
+        await service.recordShown(insight);
+      }
+      expect(insights.length, greaterThan(1));
+    });
+  });
+}

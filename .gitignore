@@ -1,0 +1,27 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Local caches — kept inside the workspace because the toolchain cannot always
+# write to the user-level ~/.pub-cache and ~/.gradle. See docs/SETUP.md.
+.pub-cache/
+.gradle/
+.derived-data/
+
+# Android / iOS build output
+android/.gradle/
+android/local.properties
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/ephemeral/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
