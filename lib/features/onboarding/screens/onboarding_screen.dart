@@ -51,13 +51,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    'Финансовый помощник',
+                    'FinBuddy',
                     style: theme.textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Учебный финансовый помощник',
+                    style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
-                    'Учимся планировать бюджет, копить на цели и безопасно '
-                    'пользоваться финансовыми продуктами — на учебных примерах.',
+                    'FinBuddy помогает планировать бюджет, копить на цели и '
+                    'разбираться с финансовыми продуктами на учебных примерах.',
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: AppSpacing.lg),

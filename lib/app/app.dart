@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../core/database/app_database.dart';
@@ -25,10 +26,15 @@ class FinanceAssistantApp extends StatefulWidget {
 class _FinanceAssistantAppState extends State<FinanceAssistantApp> {
   late final AppState _appState;
 
+  /// Router создаётся один раз: при каждом изменении AppState он обновляет
+  /// redirect через refreshListenable, а не пересоздаёт стек навигации.
+  late final GoRouter _router;
+
   @override
   void initState() {
     super.initState();
     _appState = AppState(database: widget.database);
+    _router = createRouter(refreshListenable: _appState);
     _appState.initialize();
   }
 
@@ -49,7 +55,7 @@ class _FinanceAssistantAppState extends State<FinanceAssistantApp> {
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
-            routerConfig: createRouter(),
+            routerConfig: _router,
             builder: (context, child) {
               // Пока база открывается или если запуск не удался, показываем
               // соответствующее состояние вместо пустого каркаса без данных.

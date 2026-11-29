@@ -22,6 +22,8 @@ dependencies:
   # Локальное хранилище. Утверждено: sqflite.
   sqflite: ^2.4.0
   path: ^1.9.0
+  # На Windows нативного sqflite нет: ffi-драйвер нужен и в рантайме.
+  sqflite_common_ffi: ^2.3.0
 
   # Форматирование дат и денежных сумм.
   intl: ^0.20.0
@@ -29,9 +31,6 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-
-  # Позволяет выполнять тесты с sqflite на хосте (без эмулятора).
-  sqflite_common_ffi: ^2.3.0
 
   flutter_lints: ^6.0.0
 
