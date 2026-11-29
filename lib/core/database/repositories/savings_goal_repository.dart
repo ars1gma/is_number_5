@@ -51,17 +51,28 @@ class SavingsGoalRepository {
   }
 
   /// Обновляет цель. Возвращает число изменённых строк.
+  ///
+  /// Статус пересчитывается по суммам и здесь: цель сохраняют не только через
+  /// [updateCurrentAmount], но и из формы цели. Иначе цель с накопленной
+  /// суммой, равной целевой, осталась бы `ACTIVE`.
+  ///
+  /// Явно заданные `COMPLETED` и `ARCHIVED` сохраняются: архивирование —
+  /// решение пользователя, а не следствие сумм.
   Future<int> update(SavingsGoal goal) async {
     final id = goal.id;
     if (id == null) return 0;
-    final row = goal.copyWith(updatedAt: DateTime.now()).toMap();
+
+    final normalized = goal.status == SavingsGoalStatus.active
+        ? goal.copyWith(
+            status: goal.currentAmountMinor >= goal.targetAmountMinor
+                ? SavingsGoalStatus.completed
+                : SavingsGoalStatus.active,
+          )
+        : goal;
+
+    final row = normalized.copyWith(updatedAt: DateTime.now()).toMap();
     row.remove('id');
-    return _db.update(
-      'savings_goals',
-      row,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return _db.update('savings_goals', row, where: 'id = ?', whereArgs: [id]);
   }
 
   /// Меняет накопленную сумму и, при достижении цели, её статус.

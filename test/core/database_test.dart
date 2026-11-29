@@ -293,6 +293,75 @@ void main() {
       expect(await goals.getById(id), isNull);
     });
 
+    test('пересчитывает статус при сохранении цели из формы', () async {
+      final id = await goals.create(
+        SavingsGoal(
+          title: 'Резерв',
+          targetAmountMinor: 10000,
+          currentAmountMinor: 0,
+          currency: 'EUR',
+        ),
+      );
+
+      // Форма сохранения вызывает update() с полной моделью, а не
+      // updateCurrentAmount(). Статус при этом обязан пересчитаться так же,
+      // иначе цель с накопленной суммой, равной целевой, остаётся ACTIVE.
+      final goal = (await goals.getById(id))!;
+      await goals.update(goal.copyWith(currentAmountMinor: 10000));
+
+      final saved = (await goals.getById(id))!;
+      expect(saved.progress.percent, 100);
+      expect(
+        saved.status,
+        SavingsGoalStatus.completed,
+        reason:
+            'цель накоплена полностью, но статус остался ${saved.status.code}',
+      );
+    });
+
+    test('переживает перезапуск приложения', () async {
+      final path =
+          '${await databaseFactoryFfi.getDatabasesPath()}/restart_test.db';
+      await databaseFactoryFfi.deleteDatabase(path);
+
+      Future<Database> openDatabase() => databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: AppDatabase.schemaVersion,
+          onCreate: (db, version) async {
+            for (final statement in AppDatabase.createStatements) {
+              await db.execute(statement);
+            }
+          },
+        ),
+      );
+
+      // Первый запуск: создаём цель и закрываем базу.
+      final first = await openDatabase();
+      await SavingsGoalRepository(first).create(
+        SavingsGoal(
+          title: 'Поездка',
+          targetAmountMinor: 80000,
+          currentAmountMinor: 20000,
+          currency: 'EUR',
+          targetDate: DateTime(2027, 6, 1),
+        ),
+      );
+      await first.close();
+
+      // Второй запуск: цель должна остаться на месте.
+      final second = await openDatabase();
+      final restored = await SavingsGoalRepository(second).getAll();
+      await second.close();
+      await databaseFactoryFfi.deleteDatabase(path);
+
+      expect(restored.length, 1);
+      expect(restored.single.title, 'Поездка');
+      expect(restored.single.targetAmountMinor, 80000);
+      expect(restored.single.progress.percent, 25);
+      expect(restored.single.targetDate, DateTime(2027, 6, 1));
+    });
+
     test('не сохраняет цель с нулевой суммой', () async {
       // Ограничение CHECK в схеме защищает от деления на ноль в прогрессе.
       expect(
