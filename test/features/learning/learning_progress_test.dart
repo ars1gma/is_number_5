@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:finance_assistant/core/database/app_database.dart';
 import 'package:finance_assistant/core/database/repositories/learning_progress_repository.dart';
 import 'package:finance_assistant/core/database/seeders/learning_content_seeder.dart';
+import 'package:finance_assistant/features/learning/data/content_models.dart';
+import 'package:finance_assistant/features/learning/data/learning_content_source.dart';
 import 'package:finance_assistant/features/learning/data/learning_repositories.dart';
 import 'package:finance_assistant/features/learning/data/progress_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   setUpAll(() {
+    // Нужен для чтения JSON-ассета через rootBundle: без инициализации
+    // биндинга загрузка набора падает.
+    TestWidgetsFlutterBinding.ensureInitialized();
     sqfliteFfiInit();
   });
 
@@ -19,13 +24,17 @@ void main() {
   late AppDatabase database;
   late LearningProgressRepository progress;
 
+  /// Набор берём из JSON-ассета: контент вынесен из Dart-кода, и сидер
+  /// принимает готовый курс.
+  Future<CourseContent> loadPack() => const AssetLearningContentSource().load();
+
   Future<void> openInMemory() async {
     database = AppDatabase(
       factoryOverride: databaseFactoryFfi,
       databasePathOverride: inMemoryDatabasePath,
     );
     final db = await database.open();
-    await LearningContentSeeder(db).seed();
+    await LearningContentSeeder(db).seed(await loadPack());
     progress = SqliteLearningProgressRepository(db);
   }
 
@@ -150,7 +159,8 @@ void main() {
         databasePathOverride: path,
       );
       var db = await database.open();
-      await LearningContentSeeder(db).seed();
+      final course = await loadPack();
+      await LearningContentSeeder(db).seed(course);
       progress = SqliteLearningProgressRepository(db);
       await progress.recordAttempt(localUserId, slug, 75);
       await database.close();
@@ -161,7 +171,7 @@ void main() {
         databasePathOverride: path,
       );
       db = await database.open();
-      await LearningContentSeeder(db).seed();
+      await LearningContentSeeder(db).seed(course);
       progress = SqliteLearningProgressRepository(db);
 
       final restored = (await progress.getProgress(localUserId, slug))!;
