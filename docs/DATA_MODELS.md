@@ -19,7 +19,7 @@
 ## Transaction
 - `id`
 - `amount` — положительное целое число в минимальных единицах валюты
-- `currency` — код валюты (пример `EUR` условный)
+- `currency` — код валюты (`RUB`)
 - `type` — `INCOME | EXPENSE`
 - `category`
 - `description`

@@ -190,7 +190,6 @@ class _GoalCard extends StatelessWidget {
           GoalProgressBar(
             percent: progress.percent,
             value: progress.indicatorValue,
-            currency: goal.currency,
             currentAmountMinor: goal.currentAmountMinor,
             targetAmountMinor: goal.targetAmountMinor,
           ),

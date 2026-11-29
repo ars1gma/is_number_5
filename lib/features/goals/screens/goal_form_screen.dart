@@ -5,13 +5,14 @@ import 'package:provider/provider.dart';
 import '../../../app/app_state.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/database/models/savings_goal.dart';
+import '../../../core/utils/currency.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_inputs.dart';
 
-/// Валюта MVP. В примерах она условная: окончательная пока не утверждена.
-const String _defaultCurrency = 'EUR';
+/// Валюта MVP — рубль. Выбора валюты в интерфейсе нет.
+const String _defaultCurrency = Currency.code;
 
 /// Экран создания и редактирования цели.
 ///
@@ -74,10 +75,10 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
       }
       _titleController.text = goal.title;
       _descriptionController.text = goal.description;
-      _targetController.text = Money.formatMinor(goal.targetAmountMinor)
-          .replaceAll('\u00A0', '');
-      _currentController.text = Money.formatMinor(goal.currentAmountMinor)
-          .replaceAll('\u00A0', '');
+      _targetController.text = Money.toEditableString(goal.targetAmountMinor);
+      _currentController.text = Money.toEditableString(
+        goal.currentAmountMinor,
+      );
       _targetDate = goal.targetDate;
       _currency = goal.currency;
       setState(() => _loading = false);
@@ -195,7 +196,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                       decimal: true,
                     ),
                     prefixIcon: Icons.flag_outlined,
-                    suffixText: _defaultCurrency,
+                    suffixText: Currency.symbol,
                     textInputAction: TextInputAction.next,
                     validator: (value) {
                       final parsed = Money.parseToMinor(value);
@@ -212,7 +213,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                       decimal: true,
                     ),
                     prefixIcon: Icons.savings_outlined,
-                    suffixText: _defaultCurrency,
+                    suffixText: Currency.symbol,
                     helper: 'Сумму можно изменить позже',
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) return null;

@@ -1,11 +1,20 @@
+import 'currency.dart';
+
 /// Работа с денежными значениями.
 ///
-/// Деньги всегда хранятся целыми числами в минимальных единицах валюты
-/// (например, в центах). Дробные типы для денег не используются: они дают
-/// ошибки округления.
+/// Деньги всегда хранятся целыми числами в минимальных единицах валюты, а не
+/// дробными: `double` даёт ошибки округления. Для рубля минимальная единица —
+/// копейка, но в интерфейсе суммы по умолчанию показываются целыми рублями.
 abstract final class Money {
-  /// Количество знаков после запятой в минимальной единице.
+  /// Делитель между обычной и минимальной единицей валюты.
+  ///
+  /// Для рубля это 100: одна копейка — это `1`, один рубль — `100`.
   static const int minorUnitsPerMajor = 100;
+
+  /// Сколько знаков после запятой показывать в интерфейсе.
+  ///
+  /// Берётся из [Currency.decimalDigits].
+  static int get decimalDigits => Currency.decimalDigits;
 
   /// Преобразует введённую пользователем строку в минимальные единицы.
   ///
@@ -35,7 +44,22 @@ abstract final class Money {
     return minor;
   }
 
-  /// Форматирует минимальные единицы в строку вида `1 234,56`.
+  /// Строка для подстановки в поле ввода.
+  ///
+  /// В отличие от [formatMinor] не добавляет разделитель разрядов и знак
+  /// минуса, поэтому значение можно отредактировать и сохранить обратно.
+  /// Копейки опускаются, если сумма целая: «1234», а не «1234,00».
+  static String toEditableString(int minor) {
+    final negative = minor < 0;
+    final absolute = minor.abs();
+    final major = absolute ~/ minorUnitsPerMajor;
+    final minorPart = absolute % minorUnitsPerMajor;
+    final sign = negative ? '-' : '';
+    if (minorPart == 0) return '$sign$major';
+    return '$sign$major,${minorPart.toString().padLeft(2, '0')}';
+  }
+
+  /// Форматирует минимальные единицы в строку вида `1 234` или `1 234,56`.
   ///
   /// Разделитель разрядов — неразрывный пробел, разделитель дробной части —
   /// запятая.
@@ -43,31 +67,46 @@ abstract final class Money {
     final negative = minor < 0;
     final absolute = minor.abs();
     final major = absolute ~/ minorUnitsPerMajor;
-    final cents = absolute % minorUnitsPerMajor;
-    final digits = major.toString();
+    final minorPart = absolute % minorUnitsPerMajor;
+    final digits = decimalDigits;
 
     final buffer = StringBuffer();
-    for (var i = 0; i < digits.length; i++) {
-      if (i > 0 && (digits.length - i) % 3 == 0) {
+    final majorDigits = major.toString();
+    for (var i = 0; i < majorDigits.length; i++) {
+      if (i > 0 && (majorDigits.length - i) % 3 == 0) {
         buffer.write('\u00A0');
       }
-      buffer.write(digits[i]);
+      buffer.write(majorDigits[i]);
     }
 
-    final centsText = cents.toString().padLeft(2, '0');
+    if (digits > 0) {
+      buffer.write(',');
+      buffer.write(minorPart.toString().padLeft(2, '0'));
+    }
+
     final sign = negative ? '−' : (withSign ? '+' : '');
-    return '$sign$buffer,$centsText';
+    return '$sign$buffer';
   }
 
-  /// Форматирует минимальные единицы вместе с кодом валюты.
+  /// Форматирует минимальные единицы вместе с символом валюты.
   ///
-  /// Валюта в примерах условная, окончательная не утверждена.
-  static String formatWithCurrency(int minor, String currency) =>
-      '${formatMinor(minor)} $currency';
+  /// Например: `12 000 ₽`.
+  static String formatWithCurrency(
+    int minor, [
+    String? currencyCode,
+  ]) => '${formatMinor(minor)} ${_symbolFor(currencyCode)}';
 
-  /// Склоняет слово «рубль»/«евро»-независимое слово «единица» по числу.
+  /// Символ валюты по коду. Для неизвестного кода возвращается сам код.
+  static String _symbolFor(String? currencyCode) {
+    if (currencyCode == null || currencyCode == Currency.code) {
+      return Currency.symbol;
+    }
+    return currencyCode;
+  }
+
+  /// Склоняет слово по числу: `1 рубль`, `2 рубля`, `5 рублей`.
   ///
-  /// Используется в текстах, где нельзя обойтись числом.
+  /// Нужно для текстов вида «осталось накопить 5 000 рублей».
   static String pluralize(int value, String one, String few, String many) {
     final absolute = value.abs() % 100;
     final last = absolute % 10;

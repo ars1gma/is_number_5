@@ -10,7 +10,6 @@ class GoalProgressBar extends StatelessWidget {
     super.key,
     required this.percent,
     required this.value,
-    this.currency,
     this.currentAmountMinor,
     this.targetAmountMinor,
   });
@@ -21,7 +20,6 @@ class GoalProgressBar extends StatelessWidget {
   /// Доля выполнения от 0.0 до 1.0 для полосы.
   final double value;
 
-  final String? currency;
   final int? currentAmountMinor;
   final int? targetAmountMinor;
 
@@ -49,10 +47,8 @@ class GoalProgressBar extends StatelessWidget {
             if (currentAmountMinor != null && targetAmountMinor != null)
               Expanded(
                 child: Text(
-                  '${Money.formatMinor(currentAmountMinor!)}'
-                  '${currency == null ? '' : ' $currency'} '
-                  'из ${Money.formatMinor(targetAmountMinor!)}'
-                  '${currency == null ? '' : ' $currency'}',
+                  '${Money.formatWithCurrency(currentAmountMinor!)} '
+                  'из ${Money.formatWithCurrency(targetAmountMinor!)}',
                   style: theme.textTheme.bodySmall,
                 ),
               )

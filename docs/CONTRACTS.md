@@ -1,6 +1,6 @@
 # Data Contracts
 
-Примеры иллюстративные. `EUR` и даты в примерах не утверждают окончательную валюту/дату проекта.
+Валюта MVP — рубль. Даты в примерах иллюстративные.
 
 ## Transaction
 
@@ -8,7 +8,7 @@
 {
   "id": 1,
   "amount": 125000,
-  "currency": "EUR",
+  "currency": "RUB",
   "type": "EXPENSE",
   "category": "FOOD",
   "description": "Покупка продуктов",
@@ -55,7 +55,7 @@
   "title": "Накопить на поездку",
   "target_amount": 80000,
   "current_amount": 20000,
-  "currency": "EUR",
+  "currency": "RUB",
   "target_date": "2027-06-01",
   "status": "ACTIVE"
 }

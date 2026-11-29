@@ -7,13 +7,14 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/transaction_category.dart';
 import '../../../core/constants/transaction_type.dart';
 import '../../../core/database/models/transaction.dart';
+import '../../../core/utils/currency.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_inputs.dart';
 
-/// Валюта MVP. Условная: окончательная пока не утверждена.
-const String _defaultCurrency = 'EUR';
+/// Валюта MVP — рубль. Выбора валюты в интерфейсе нет.
+const String _defaultCurrency = Currency.code;
 
 /// Экран добавления дохода или расхода.
 ///
@@ -159,7 +160,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              suffixText: _defaultCurrency,
+              suffixText: Currency.symbol,
               textInputAction: TextInputAction.next,
               validator: (value) {
                 final parsed = Money.parseToMinor(value);

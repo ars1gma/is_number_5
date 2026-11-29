@@ -59,8 +59,33 @@ void main() {
       expect(Money.formatMinor(-500), '−5,00');
     });
 
-    test('форматирует вместе с валютой', () {
-      expect(Money.formatWithCurrency(80000, 'EUR'), '800,00 EUR');
+    test('подставляет символ рубля и не переводит копейки в другие валюты', () {
+      // Код валюты MVP — рубль, поэтому суммы показываются через ₽.
+      expect(Money.formatWithCurrency(80000), '800,00 ₽');
+      expect(Money.formatWithCurrency(80000, 'RUB'), '800,00 ₽');
+      expect(Money.formatWithCurrency(123456), '1\u00A0234,56 ₽');
+    });
+  });
+
+  group('Money.toEditableString', () {
+    test('опускает копейки, если сумма целая', () {
+      expect(Money.toEditableString(80000), '800');
+    });
+
+    test('сохраняет копейки, если они есть', () {
+      expect(Money.toEditableString(123456), '1234,56');
+      expect(Money.toEditableString(1050), '10,50');
+    });
+
+    test('не добавляет разделитель разрядов, чтобы значение можно было править', () {
+      expect(Money.toEditableString(123456789), '1234567,89');
+    });
+
+    test('значение можно разобрать обратно без потерь', () {
+      for (final minor in [0, 1, 50, 100, 12345, 999999]) {
+        final text = Money.toEditableString(minor);
+        expect(Money.parseToMinor(text), minor, reason: 'сумма $minor');
+      }
     });
   });
 
