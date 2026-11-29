@@ -1,74 +1,155 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../../features/learning/data/content_models.dart';
-import '../../../features/learning/data/learning_content_data.dart';
 
-/// Загружает контент из Dart-констант.
+/// Переносит контент из [CourseContent] в SQLite.
 ///
-/// Курс, модули и уроки узнаются по `slug`; вопросы и варианты — по тексту
-/// внутри родителя. Повторная загрузка не создаёт дубликаты и не трогает
-/// `lesson_progress`.
+/// Правила, ради которых сидер устроен именно так:
+///
+/// * **повторный запуск безопасен** — курс, модули и уроки ищутся по `slug`,
+///   вопросы и варианты — по тексту внутри родителя, дубликатов не появляется;
+/// * **контент можно заменять** — то, чего больше нет в наборе, удаляется
+///   ([seed] внутри курса, [replaceAll] для всего набора);
+/// * **прогресс не теряется зря** — `lesson_progress` не трогается, пока урок
+///   остаётся в наборе. Удаление или переименование урока (смена `slug`)
+///   уносит его прогресс вместе с ним: это осознанная плата за замену.
 class LearningContentSeeder {
   const LearningContentSeeder(this._db);
 
   final Database _db;
 
+  /// Есть ли в базе хоть один курс.
   Future<bool> isEmpty() async {
     final rows = await _db.query('courses', columns: ['id'], limit: 1);
     return rows.isEmpty;
   }
 
-  Future<void> seedIfEmpty([CourseContent? course]) async {
+  /// Загружает курс, только если база ещё пуста.
+  Future<void> seedIfEmpty(CourseContent course) async {
     if (!await isEmpty()) return;
     await seed(course);
   }
 
-  Future<void> seed([CourseContent? course]) async {
-    final content = course ?? learningContent;
-    await _db.transaction((txn) async {
-      final courseId = await _upsertBySlug(
-        txn,
-        'courses',
-        content.slug,
-        <String, dynamic>{
-          'title': content.title,
-          'description': content.description,
-          'order_index': content.orderIndex,
-          'is_published': 1,
+  /// Обновляет один курс и приводит его содержимое к [course].
+  ///
+  /// Модули и уроки, которых нет в наборе, удаляются вместе с вопросами.
+  /// Другие курсы в базе не затрагиваются.
+  Future<void> seed(CourseContent course) => _db.transaction(
+        (txn) => _seedCourse(txn, course),
+      );
+
+  /// Полностью заменяет набор контента на [courses].
+  ///
+  /// Всё, чего нет в новом наборе, удаляется — включая курсы, которых больше
+  /// нет в списке. Прогресс по урокам, которые остались (совпал `slug`),
+  /// сохраняется.
+  Future<void> replaceAll(List<CourseContent> courses) => _db.transaction(
+        (txn) async {
+          final keptCourseIds = <int>[];
+          for (final course in courses) {
+            keptCourseIds.add(await _seedCourse(txn, course));
+          }
+          if (keptCourseIds.isEmpty) {
+            await txn.delete('courses');
+            return;
+          }
+          await txn.delete(
+            'courses',
+            where: 'id NOT IN (${_placeholders(keptCourseIds.length)})',
+            whereArgs: keptCourseIds,
+          );
         },
       );
 
-      for (final module in content.modules) {
-        final moduleId = await _upsertBySlug(
+  Future<int> _seedCourse(Transaction txn, CourseContent course) async {
+    final courseId = await _upsertBySlug(
+      txn,
+      'courses',
+      course.slug,
+      <String, dynamic>{
+        'title': course.title,
+        'description': course.description,
+        'order_index': course.orderIndex,
+        'is_published': 1,
+      },
+    );
+
+    final keptModuleIds = <int>[];
+    for (final module in course.modules) {
+      final moduleId = await _upsertBySlug(
+        txn,
+        'modules',
+        module.slug,
+        <String, dynamic>{
+          'course_id': courseId,
+          'title': module.title,
+          'description': module.description,
+          'order_index': module.orderIndex,
+        },
+      );
+      keptModuleIds.add(moduleId);
+
+      final keptLessonIds = <int>[];
+      for (final lesson in module.lessons) {
+        final lessonId = await _upsertBySlug(
           txn,
-          'modules',
-          module.slug,
+          'lessons',
+          lesson.slug,
           <String, dynamic>{
-            'course_id': courseId,
-            'title': module.title,
-            'description': module.description,
-            'order_index': module.orderIndex,
+            'module_id': moduleId,
+            'title': lesson.title,
+            'description': lesson.description,
+            'theory': lesson.theory,
+            'order_index': lesson.orderIndex,
+            'completion_threshold': lesson.completionThreshold,
           },
         );
-
-        for (final lesson in module.lessons) {
-          final lessonId = await _upsertBySlug(
-            txn,
-            'lessons',
-            lesson.slug,
-            <String, dynamic>{
-              'module_id': moduleId,
-              'title': lesson.title,
-              'description': lesson.description,
-              'theory': lesson.theory,
-              'order_index': lesson.orderIndex,
-              'completion_threshold': lesson.completionThreshold,
-            },
-          );
-          await _seedQuestions(txn, lessonId, lesson.questions);
-        }
+        keptLessonIds.add(lessonId);
+        await _seedQuestions(txn, lessonId, lesson.questions);
       }
-    });
+
+      await _deleteMissing(
+        txn,
+        table: 'lessons',
+        parentColumn: 'module_id',
+        parentIds: <int>[moduleId],
+        keptIds: keptLessonIds,
+      );
+    }
+
+    await _deleteMissing(
+      txn,
+      table: 'modules',
+      parentColumn: 'course_id',
+      parentIds: <int>[courseId],
+      keptIds: keptModuleIds,
+    );
+    return courseId;
+  }
+
+  /// Удаляет строки [table], которых нет в [keptIds], внутри [parentIds].
+  Future<void> _deleteMissing(
+    Transaction txn, {
+    required String table,
+    required String parentColumn,
+    required List<int> parentIds,
+    required List<int> keptIds,
+  }) async {
+    final parents = _placeholders(parentIds.length);
+    if (keptIds.isEmpty) {
+      await txn.delete(
+        table,
+        where: '$parentColumn IN ($parents)',
+        whereArgs: parentIds,
+      );
+      return;
+    }
+    await txn.delete(
+      table,
+      where: '$parentColumn IN ($parents) '
+          'AND id NOT IN (${_placeholders(keptIds.length)})',
+      whereArgs: <dynamic>[...parentIds, ...keptIds],
+    );
   }
 
   Future<int> _upsertBySlug(
@@ -104,18 +185,13 @@ class LearningContentSeeder {
       await _seedOptions(txn, questionId, question.options);
     }
 
-    final existing = await txn.query(
-      'questions',
-      columns: ['id'],
-      where: 'lesson_id = ?',
-      whereArgs: <dynamic>[lessonId],
+    await _deleteMissing(
+      txn,
+      table: 'questions',
+      parentColumn: 'lesson_id',
+      parentIds: <int>[lessonId],
+      keptIds: keptIds,
     );
-    for (final row in existing) {
-      final id = row['id'] as int;
-      if (!keptIds.contains(id)) {
-        await txn.delete('questions', where: 'id = ?', whereArgs: <dynamic>[id]);
-      }
-    }
   }
 
   Future<int> _upsertQuestion(
@@ -177,21 +253,15 @@ class LearningContentSeeder {
       }
     }
 
-    final existing = await txn.query(
-      'answer_options',
-      columns: ['id'],
-      where: 'question_id = ?',
-      whereArgs: <dynamic>[questionId],
+    await _deleteMissing(
+      txn,
+      table: 'answer_options',
+      parentColumn: 'question_id',
+      parentIds: <int>[questionId],
+      keptIds: keptIds,
     );
-    for (final row in existing) {
-      final id = row['id'] as int;
-      if (!keptIds.contains(id)) {
-        await txn.delete(
-          'answer_options',
-          where: 'id = ?',
-          whereArgs: <dynamic>[id],
-        );
-      }
-    }
   }
+
+  static String _placeholders(int count) =>
+      List<String>.filled(count, '?').join(', ');
 }

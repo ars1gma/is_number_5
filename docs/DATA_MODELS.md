@@ -41,11 +41,18 @@
 Нужно решить, как пользователь изменяет `current_amount`: вручную, через отдельные взносы или иным способом.
 
 ## Учебный контент
-`Course`: `id`, `title`, `description`, `order_index`, `is_published`.
-`Module`: `id`, `course_id`, `title`, `description`, `order_index`.
-`Lesson`: `id`, `module_id`, `title`, `description`, `order_index`, `completion_threshold` (если требуется).
+`Course`: `id`, `slug`, `title`, `description`, `order_index`, `is_published`.
+`Module`: `id`, `course_id`, `slug`, `title`, `description`, `order_index`.
+`Lesson`: `id`, `module_id`, `slug`, `title`, `description`, `theory`, `order_index`, `completion_threshold`.
 `Question`: `id`, `lesson_id`, `question_text`, `question_type`, `order_index`, `explanation`.
 `AnswerOption`: `id`, `question_id`, `option_text`, `is_correct`, `order_index`.
+
+`slug` — стабильный внешний ключ контента: по нему сидер обновляет строки, не
+создавая дубликатов, и по нему же прогресс остаётся привязан к уроку.
+
+Источник контента — JSON-набор `assets/content/course_basics.json`. Сидер
+переносит его в эти таблицы и удаляет то, чего в наборе больше нет. Формат и
+правила — в `docs/CONTENT_GUIDE.md`.
 
 Контент отделён от прогресса пользователя.
 
@@ -56,7 +63,7 @@
 - `attempt_count`
 - `last_completed_at`
 
-Одна запись на `(user_id, lesson_id)`. Шкала `best_score` и порог завершения ещё требуют решения. Ответы текущей попытки можно держать временно в памяти; для просмотра после перезапуска нужна отдельная модель последней попытки.
+Одна запись на `(user_id, lesson_id)`. `best_score` — проценты `0..100`, порог завершения — `completion_threshold` урока (по умолчанию `60`). Ответы текущей попытки держатся в памяти до экрана результата; для просмотра после перезапуска нужна отдельная модель последней попытки.
 
 ## Achievement / UserAchievement
 `Achievement`: `id`, `code`, `title`, `description`, `icon_key`, условие разблокировки.

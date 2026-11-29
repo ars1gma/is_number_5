@@ -1,114 +1,192 @@
-﻿import 'dart:math' as math;
+import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
+import 'package:finance_assistant/features/learning/data/content_json.dart';
 import 'package:finance_assistant/features/learning/data/content_models.dart';
-import 'package:finance_assistant/features/learning/data/learning_content_data.dart';
-import 'package:finance_assistant/features/learning/data/progress_models.dart';
+import 'package:finance_assistant/features/learning/data/content_validator.dart';
+import 'package:flutter_test/flutter_test.dart';
 
+/// Проверки самого набора контента.
+///
+/// Здесь нет зашитых чисел вроде «5 модулей»: набор можно расширять и заменять,
+/// а тесты следят за тем, чтобы он оставался корректным и не терял правила
+/// продукта. Числа проверяются только там, где это правило, а не перепись
+/// текущего содержимого.
 void main() {
-  final course = learningContent;
-  final lessons = course.modules.expand((module) => module.lessons).toList();
-  final questions = lessons.expand((lesson) => lesson.questions).toList();
+  CourseContent? cached;
 
-  test('все идентификаторы уникальны', () {
-    final ids = <String>[
-      course.slug,
-      ...course.modules.map((module) => module.slug),
-      ...lessons.map((lesson) => lesson.slug),
-      ...questions.map((question) => question.id),
-      ...questions.expand((question) => question.options.map((option) => option.id)),
-    ];
-    expect(ids.toSet().length, ids.length, reason: 'id и slug должны быть уникальны');
-    expect(course.slug, 'course-basics');
-  });
+  /// Набор читается с диска — так проверяется именно тот файл, который попадёт
+  /// в сборку.
+  CourseContent pack() =>
+      cached ??= decodeCourseContent(File(defaultContentAssetPath).readAsStringSync());
 
-  test('контент отвечает рекомендованному объёму гида', () {
-    expect(course.modules.length, 5);
-    expect(course.modules.map((module) => module.lessons.length), <int>[2, 2, 2, 2, 2]);
-    expect(lessons.length, 10);
-    for (final lesson in lessons) {
-      expect(lesson.questions.length, greaterThanOrEqualTo(3), reason: lesson.slug);
-      expect(lesson.title.trim().isNotEmpty, isTrue, reason: lesson.slug);
-      expect(lesson.description.trim().isNotEmpty, isTrue, reason: lesson.slug);
-      expect(lesson.theory.trim().isNotEmpty, isTrue, reason: lesson.slug);
-      expect(lesson.completionThreshold, completionThreshold, reason: lesson.slug);
-    }
-  });
-
-  test('у каждого вопроса один верный ответ и объяснение', () {
-    final positions = <int, int>{0: 0, 1: 0, 2: 0, 3: 0};
-    for (final question in questions) {
-      expect(question.questionType, QuestionType.single, reason: question.id);
-      expect(question.explanation.trim().isNotEmpty, isTrue, reason: question.id);
-      expect(question.options.length, inInclusiveRange(3, 4), reason: question.id);
-      final correct = question.options.where((option) => option.isCorrect).toList();
-      expect(correct.length, 1, reason: question.id);
-      positions[correct.first.orderIndex] =
-          (positions[correct.first.orderIndex] ?? 0) + 1;
-    }
-    expect(positions.values.every((count) => count > 0), isTrue,
-        reason: 'правильные ответы должны быть на разных позициях: $positions');
-  });
-
-  test('идентификаторы вопросов и вариантов воспроизводимы', () {
-    for (final lesson in lessons) {
-      for (final question in lesson.questions) {
-        expect(question.id,
-            questionId(lesson.slug, question.orderIndex),
-            reason: lesson.slug);
-        for (final option in question.options) {
-          expect(option.id,
-              optionId(question.id, option.orderIndex),
-              reason: question.id);
-        }
-      }
-    }
-  });
-
-  test('в контенте нет запрещённых слов', () {
-    const forbidden = <String>[
-      'банк',
-      'акци',
-      'облигац',
-      'кредит',
-      'вклад',
-      'ETF',
-      'брокер',
-      'страхов',
-    ];
-    final buffer = StringBuffer()
-      ..writeln(course.title)
-      ..writeln(course.description);
+  test('встроенный набор разбирается и не пустой', () {
+    final course = pack();
+    expect(course.slug.trim(), isNotEmpty);
+    expect(course.title.trim(), isNotEmpty);
+    expect(course.modules, isNotEmpty);
     for (final module in course.modules) {
-      buffer
-        ..writeln(module.title)
-        ..writeln(module.description);
+      expect(module.lessons, isNotEmpty, reason: module.slug);
+    }
+  });
+
+  test('встроенный набор проходит содержательные проверки', () {
+    expect(validateCourseContent(pack()), isEmpty);
+  });
+
+  test('идентификаторы выводятся из slug и позиции, а не пишутся руками', () {
+    for (final module in pack().modules) {
       for (final lesson in module.lessons) {
-        buffer
-          ..writeln(lesson.title)
-          ..writeln(lesson.description)
-          ..writeln(lesson.theory);
-        for (final question in lesson.questions) {
-          buffer
-            ..writeln(question.questionText)
-            ..writeln(question.explanation);
-          for (final option in question.options) {
-            buffer.writeln(option.optionText);
+        for (var q = 0; q < lesson.questions.length; q++) {
+          final question = lesson.questions[q];
+          expect(question.orderIndex, q, reason: lesson.slug);
+          expect(question.id, questionId(lesson.slug, q));
+          for (var o = 0; o < question.options.length; o++) {
+            final option = question.options[o];
+            expect(option.orderIndex, o, reason: question.id);
+            expect(option.id, optionId(question.id, o));
           }
         }
       }
     }
-    final text = buffer.toString();
-    final lower = text.toLowerCase();
-    for (final word in forbidden) {
-      final index = lower.indexOf(word.toLowerCase());
-      if (index >= 0) {
-        final start = math.max(0, index - 40);
-        final end = math.min(text.length, index + word.length + 40);
-        fail('Запрещённое слово "$word" в контексте: '
-            '...${text.substring(start, end).replaceAll('\n', ' ')}...');
+  });
+
+  test('порядок в наборе задаётся массивами, порядковые номера идут подряд', () {
+    final course = pack();
+    for (var m = 0; m < course.modules.length; m++) {
+      expect(course.modules[m].orderIndex, m);
+      for (var l = 0; l < course.modules[m].lessons.length; l++) {
+        expect(course.modules[m].lessons[l].orderIndex, l);
       }
     }
   });
+
+  test('версия формата проверяется', () {
+    const source = '{"schemaVersion": 99, "slug": "c", "title": "T", '
+        '"description": "D", "modules": []}';
+    expect(
+      () => decodeCourseContent(source),
+      throwsA(
+        isA<ContentFormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('99'),
+        ),
+      ),
+    );
+  });
+
+  test('опечатка в поле не проходит молча', () {
+    const source = '{"schemaVersion": 1, "slug": "c", "titel": "T", '
+        '"description": "D", "modules": []}';
+    expect(
+      () => decodeCourseContent(source),
+      throwsA(
+        isA<ContentFormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('titel'),
+        ),
+      ),
+    );
+  });
+
+  test('ошибка разбора указывает место', () {
+    const source = '{"schemaVersion": 1, "slug": "c", "title": "T", '
+        '"description": "D", "modules": [{"slug": "m", "title": "M", '
+        '"description": "D", "lessons": [{"slug": "l", "title": "L", '
+        '"description": "D", "questions": []}]}]}';
+    expect(
+      () => decodeCourseContent(source),
+      throwsA(
+        isA<ContentFormatException>().having(
+          (error) => error.path,
+          'path',
+          'content.modules[0].lessons[0].questions',
+        ),
+      ),
+    );
+  });
+
+  group('проверки ловят нарушения', () {
+    test('два верных ответа в одиночном вопросе', () {
+      final broken = _courseWithFirstOption(broken: (options) {
+        options[1] = _option(options[1], isCorrect: true);
+      });
+      expect(
+        validateCourseContent(broken).join('\n'),
+        contains('верных ответов 2'),
+      );
+    });
+
+    test('запрещённое слово', () {
+      final broken = _courseWithFirstOption(
+        broken: (options) =>
+            options[0] = _option(options[0], optionText: 'Открыть вклад'),
+      );
+      expect(
+        validateCourseContent(broken).join('\n'),
+        contains('запрещённое слово'),
+      );
+    });
+
+    test('одинаковые варианты ответа', () {
+      final broken = _courseWithFirstOption(
+        broken: (options) =>
+            options[1] = _option(options[1], optionText: options[0].optionText),
+      );
+      expect(validateCourseContent(broken).join('\n'), contains('повторяется'));
+    });
+  });
 }
 
+AnswerOption _option(AnswerOption source, {String? optionText, bool? isCorrect}) =>
+    AnswerOption(
+      id: source.id,
+      optionText: optionText ?? source.optionText,
+      isCorrect: isCorrect ?? source.isCorrect,
+      orderIndex: source.orderIndex,
+    );
+
+/// Копия встроенного набора с испорченным первым вопросом.
+CourseContent _courseWithFirstOption({
+  required void Function(List<AnswerOption> options) broken,
+}) {
+  final course = decodeCourseContent(
+    File(defaultContentAssetPath).readAsStringSync(),
+  );
+  final module = course.modules.first;
+  final lesson = module.lessons.first;
+  final question = lesson.questions.first;
+  final options = List<AnswerOption>.of(question.options);
+  broken(options);
+
+  final patchedQuestion = QuestionContent(
+    id: question.id,
+    questionText: question.questionText,
+    questionType: question.questionType,
+    orderIndex: question.orderIndex,
+    explanation: question.explanation,
+    options: options,
+  );
+  final patchedLesson = lesson.withQuestions(<QuestionContent>[
+    patchedQuestion,
+    ...lesson.questions.skip(1),
+  ]);
+  final patchedModule = ModuleContent(
+    slug: module.slug,
+    title: module.title,
+    description: module.description,
+    orderIndex: module.orderIndex,
+    lessons: <LessonContent>[
+      patchedLesson,
+      ...module.lessons.skip(1),
+    ],
+  );
+  return CourseContent(
+    slug: course.slug,
+    title: course.title,
+    description: course.description,
+    orderIndex: course.orderIndex,
+    modules: <ModuleContent>[patchedModule, ...course.modules.skip(1)],
+  );
+}
