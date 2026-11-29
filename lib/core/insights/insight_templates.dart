@@ -27,6 +27,20 @@ class Insight {
 
   /// Чем больше значение, тем выше подсказка в списке.
   final int priority;
+
+  /// Копия подсказки для другого профиля.
+  ///
+  /// Правила по целям не привязаны к профилю, поэтому профиль подставляется
+  /// при выдаче — так подсказка остаётся одной и той же для всех.
+  Insight forProfile(ProfileType type) => Insight(
+    code: code,
+    title: title,
+    whatNoticed: whatNoticed,
+    whyItMatters: whyItMatters,
+    suggestion: suggestion,
+    profileType: type,
+    priority: priority,
+  );
 }
 
 /// Каталог подготовленных подсказок.

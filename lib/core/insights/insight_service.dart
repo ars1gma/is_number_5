@@ -1,13 +1,20 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../constants/profile_type.dart';
+import '../database/models/savings_goal.dart';
 import '../database/models/user_profile.dart';
+import 'goal_insight_rules.dart';
 import 'insight_templates.dart';
 
 /// Выбор подсказки и запись истории показов.
 ///
-/// Подсказка берётся из подготовленного каталога по профилю пользователя.
-/// Доходы, расходы и прогресс целей на выбор не влияют.
+/// Источники подсказки — цели накопления и профиль пользователя. Операции
+/// клиента (и `USER`, и `TEST`) в выбор не попадают: подсказка не должна
+/// строиться на реальных операциях.
+///
+/// Сначала проверяются правила по целям: отставание от срока, почти
+/// достигнутая цель, достигнутая цель. Если ни одно не сработало, берётся
+/// подготовленная подсказка по профилю.
 ///
 /// История нужна для двух вещей: не показывать одну и ту же подсказку каждый
 /// день и уметь объяснить, почему она была показана.
@@ -19,23 +26,34 @@ class InsightService {
   /// Сколько времени подсказка не повторяется, если есть альтернативы.
   final Duration cooldown;
 
-  /// Подсказка для профиля с учётом недавних показов.
+  /// Подсказка по целям и профилю с учётом недавних показов.
   ///
-  /// Возвращает `null`, только если каталог пуст: в остальных случаях
-  /// находится хотя бы подсказка по умолчанию.
+  /// Возвращает `null`, только если нет ни сработавших правил, ни каталога.
   Future<Insight?> selectFor(
     ProfileType profileType, {
+    List<SavingsGoal> goals = const [],
     String userId = UserProfile.localId,
     DateTime? now,
   }) async {
-    final candidates = InsightCatalog.forProfile(profileType);
-    final pool = candidates.isEmpty ? [InsightCatalog.fallback] : candidates;
     final moment = now ?? DateTime.now();
-
     final recentlyShown = await _recentRuleCodes(
       userId: userId,
       since: moment.subtract(cooldown),
     );
+
+    // 1. Правила по целям: они опираются на данные пользователя, поэтому
+    //    важнее общей подсказки по профилю.
+    final fromGoals = GoalInsightRules.evaluate(
+      goals: goals,
+      profileType: profileType,
+      now: moment,
+    ).where((insight) => !recentlyShown.contains(insight.code)).toList();
+
+    if (fromGoals.isNotEmpty) return fromGoals.first;
+
+    // 2. Подготовленные подсказки по профилю.
+    final candidates = InsightCatalog.forProfile(profileType);
+    final pool = candidates.isEmpty ? [InsightCatalog.fallback] : candidates;
 
     // Сначала подсказка, которую давно не показывали.
     for (final insight in pool) {

@@ -45,15 +45,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<_HomeData> _load() async {
     final state = context.read<AppState>();
+
+    // Цели нужны и для сводки, и для правил подсказки. Берём все неархивные,
+    // а не только активные: иначе правило «цель достигнута» не сработает
+    // никогда — выполненная цель получает статус COMPLETED и из активных
+    // выпадает.
+    final goals = await state.goals.getAll();
     final insight =
-        await state.insights.selectFor(state.profileType) ??
+        await state.insights.selectFor(state.profileType, goals: goals) ??
         InsightCatalog.fallback;
 
     // Показ фиксируем сразу: история нужна, чтобы не повторять одну и ту же
     // подсказку каждый день.
     await state.insights.recordShown(insight);
-
-    final goals = await state.goals.getActive();
 
     // Учебных таблиц пока нет — наполнение появится в задачах по обучению.
     const totalLessons = 0;
@@ -146,13 +150,17 @@ class _HomeScreenState extends State<HomeScreen> {
 class _GoalsSummary extends StatelessWidget {
   const _GoalsSummary({required this.goals});
 
+  /// Все неархивные цели. В сводке показываем только активные.
   final List<SavingsGoal> goals;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final active = goals
+        .where((goal) => goal.status == SavingsGoalStatus.active)
+        .toList();
 
-    if (goals.isEmpty) {
+    if (active.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -181,7 +189,7 @@ class _GoalsSummary extends StatelessWidget {
       );
     }
 
-    final primary = goals.first;
+    final primary = active.first;
     final progress = primary.progress;
 
     return Column(
@@ -189,9 +197,9 @@ class _GoalsSummary extends StatelessWidget {
       children: [
         AppSectionHeader(
           title: 'Цели',
-          subtitle: goals.length == 1
+          subtitle: active.length == 1
               ? '1 активная цель'
-              : '${goals.length} активных целей',
+              : '${active.length} активных целей',
           trailing: TextButton(
             onPressed: () => context.go(AppRoutes.goals),
             child: const Text('Все'),

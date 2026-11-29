@@ -499,12 +499,12 @@ void main() {
       }
     });
 
-    test('не меняет подсказку из-за операций и целей', () async {
+    test('не меняет подсказку из-за операций', () async {
       final service = InsightService(db);
       final before = await service.selectFor(ProfileType.student);
 
-      // Добавляем пользовательские операции и цель: подсказка должна
-      // остаться той же, потому что выбор зависит только от профиля.
+      // Операции — и свои, и учебные — на подсказку влиять не должны:
+      // подсказка не строится на реальных операциях клиента.
       await transactions.createUserTransaction(
         Transaction(
           amountMinor: 999999,
@@ -516,17 +516,97 @@ void main() {
           source: TransactionSource.user,
         ),
       );
+      await transactions.insertTestTransactions([
+        Transaction(
+          amountMinor: 123456,
+          currency: Currency.code,
+          type: TransactionType.income,
+          category: TransactionCategory.sideJob,
+          description: 'Учебная подработка',
+          transactionDate: DateTime(2026, 10, 6),
+          source: TransactionSource.test,
+          scenarioId: 'student_basic',
+        ),
+      ]);
+
+      final goalList = await goals.getActive();
+      final after = await service.selectFor(
+        ProfileType.student,
+        goals: goalList,
+      );
+      expect(after!.code, before!.code);
+    });
+
+    test('подсказка по цели появляется, когда цель отстаёт от срока', () async {
+      // Цель с далёким сроком и небольшим прогрессом: срабатывает правило
+      // отставания, и подсказка приходит из правил по целям, а не из каталога.
       await goals.create(
         SavingsGoal(
-          title: 'Цель',
-          targetAmountMinor: 500000,
-          currentAmountMinor: 490000,
+          title: 'Поездка',
+          targetAmountMinor: 1000000,
+          currentAmountMinor: 10000,
           currency: Currency.code,
+          targetDate: DateTime(2027, 6, 1),
         ),
       );
 
-      final after = await service.selectFor(ProfileType.student);
-      expect(after!.code, before!.code);
+      final service = InsightService(db);
+      final insight = await service.selectFor(
+        ProfileType.student,
+        goals: await goals.getActive(),
+        now: DateTime(2026, 11, 29),
+      );
+
+      expect(insight!.code, 'GOAL_BEHIND_SCHEDULE');
+      // Объяснимость: в подсказке есть наблюдение, значимость и шаг.
+      expect(insight.whatNoticed, contains('Поездка'));
+      expect(insight.whyItMatters, isNotEmpty);
+      expect(insight.suggestion, isNotEmpty);
+    });
+
+    test('достигнутая цель тоже даёт подсказку, а не общую', () async {
+      // Регрессия: на Главную передаются все неархивные цели, а не только
+      // активные. Иначе выполненная цель получает статус COMPLETED, выпадает
+      // из активных, и правило «цель достигнута» не срабатывает никогда.
+      final id = await goals.create(
+        SavingsGoal(
+          title: 'Резерв',
+          targetAmountMinor: 100000,
+          currentAmountMinor: 0,
+          currency: Currency.code,
+        ),
+      );
+      await goals.updateCurrentAmount(id, 100000);
+
+      final service = InsightService(db);
+      final insight = await service.selectFor(
+        ProfileType.student,
+        goals: await goals.getAll(),
+      );
+
+      expect(insight!.code, 'GOAL_REACHED');
+      expect(insight.whatNoticed, contains('Резерв'));
+    });
+
+    test('архивная цель подсказку не даёт', () async {
+      final id = await goals.create(
+        SavingsGoal(
+          title: 'Старая цель',
+          targetAmountMinor: 100000,
+          currentAmountMinor: 100000,
+          currency: Currency.code,
+          status: SavingsGoalStatus.archived,
+        ),
+      );
+
+      final service = InsightService(db);
+      final insight = await service.selectFor(
+        ProfileType.student,
+        goals: await goals.getAll(),
+      );
+
+      expect(insight!.code, isNot('GOAL_REACHED'));
+      expect(id, isNotNull);
     });
 
     test('записывает историю показа', () async {
