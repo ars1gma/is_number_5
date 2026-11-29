@@ -93,9 +93,13 @@ class AppEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    // Пустое состояние может оказаться в узком месте — например, под
+    // итогами на экране финансов. Прокрутка не даёт содержимому переполнить
+    // выделенную высоту, а Center сохраняет центрирование, когда места
+    // достаточно.
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

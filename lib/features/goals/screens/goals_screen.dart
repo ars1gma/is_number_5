@@ -32,8 +32,14 @@ class GoalsScreenState extends State<GoalsScreen> {
 
   /// Перезагружает список. Вызывается после создания или изменения цели.
   Future<void> reload() async {
-    setState(() => _future = _load());
-    await _future;
+    // Работу запускаем до setState: если вернуть Future прямо из замыкания,
+    // Flutter сообщает об ошибке «setState() callback argument returned a
+    // Future».
+    final future = _load();
+    setState(() {
+      _future = future;
+    });
+    await future;
   }
 
   Future<void> _confirmDelete(SavingsGoal goal) async {

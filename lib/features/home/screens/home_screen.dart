@@ -68,8 +68,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _reload() async {
-    setState(() => _future = _load());
-    await _future;
+    // Работу запускаем до setState: если вернуть Future прямо из замыкания,
+    // Flutter сообщает об ошибке «setState() callback argument returned a
+    // Future».
+    final future = _load();
+    setState(() {
+      _future = future;
+    });
+    await future;
   }
 
   @override
