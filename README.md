@@ -92,10 +92,14 @@ lib/
 
 ## Документация
 - `docs/SETUP.md` — окружение, запуск и сборка под Android/iOS.
+- `docs/DESIGN_SYSTEM.md` — палитра, типографика, отступы и общие компоненты.
+- `docs/TESTING.md` — как устроены тесты и их известные ограничения.
+- `docs/PLAN.md` — план работ по задачам.
+- `docs/TASK_FIXES.md` — правки и решения по задачам.
 - `docs/ARCHITECTURE.md` — логическая архитектура.
 - `docs/CONTENT_GUIDE.md` — как править и заменять учебный контент.
 - `docs/PRODUCT_REQUIREMENTS.md` — продуктовые требования.
 - `docs/DATA_MODELS.md` — сущности и модели данных.
 - `docs/CONTRACTS.md` — контракты и примеры.
 - `docs/INSIGHT_RULES.md` — механизм подсказок.
-- `docs/OPEN_QUESTIONS.md` — нерешённые вопросы.
+- `docs/OPEN_QUESTIONS.md` — решения по продукту и технике, что ещё открыто.
