@@ -5,6 +5,7 @@ import '../core/database/app_database.dart';
 import '../core/database/models/user_profile.dart';
 import '../core/database/repositories/learning_content_repository.dart';
 import '../core/database/repositories/learning_progress_repository.dart';
+import '../core/database/repositories/achievements_repository.dart';
 import '../core/database/repositories/profile_repository.dart';
 import '../core/database/repositories/savings_goal_repository.dart';
 import '../core/database/repositories/transaction_repository.dart';
@@ -51,6 +52,7 @@ class AppState extends ChangeNotifier {
   InsightService? _insights;
   LearningContentRepository? _learningContentRepository;
   LearningProgressRepository? _learningProgressRepository;
+  AchievementsRepository? _achievementsRepository;
 
   AppStatus get status => _status;
   Object? get startupError => _startupError;
@@ -83,6 +85,10 @@ class AppState extends ChangeNotifier {
   LearningProgressRepository get learningProgress =>
       _require(_learningProgressRepository);
 
+  /// Достижения: каталог, разблокировка и статусы.
+  AchievementsRepository get achievements =>
+      _require(_achievementsRepository);
+
   /// Открывает базу и загружает профиль.
   ///
   /// Любая ошибка переводит приложение в [AppStatus.failed]: пользователь
@@ -104,6 +110,10 @@ class AppState extends ChangeNotifier {
       _insights = InsightService(db);
       _learningContentRepository = SqliteLearningContentRepository(db);
       _learningProgressRepository = SqliteLearningProgressRepository(db);
+      _achievementsRepository = AchievementsRepository(db);
+      // Каталог достижений попадает в базу при запуске: условие хранится
+      // кодом правила, названия и описания — в каталоге.
+      await _achievementsRepository!.syncCatalog();
       // Контент лежит в JSON-ассете (`assets/content/`). Загрузка по slug
       // идемпотентна, приводит базу к текущему набору и не трогает
       // `lesson_progress` уроков, которые остались в наборе.
@@ -149,20 +159,32 @@ class AppState extends ChangeNotifier {
 
   /// Удаляет пользовательские данные, оставляя учебный контент.
   ///
-  /// Возвращает профиль к состоянию до выбора: подсказки и обучение должны
-  /// остаться доступными.
+  /// Сбрасываются операции, цели, профиль вместе с признаком онбординга,
+  /// прогресс обучения, разблокированные достижения и история показов
+  /// подсказок. Курсы, модули, уроки, вопросы и каталог достижений остаются:
+  /// системный контент удалять нельзя.
   Future<void> clearUserData() async {
     final profileRepository = _profileRepository;
     final transactionRepository = _transactionRepository;
     final goalRepository = _goalRepository;
+    final progressRepository = _learningProgressRepository;
+    final achievementsRepository = _achievementsRepository;
+    final insights = _insights;
     if (profileRepository == null ||
         transactionRepository == null ||
-        goalRepository == null) {
+        goalRepository == null ||
+        progressRepository == null ||
+        achievementsRepository == null ||
+        insights == null) {
       return;
     }
 
+    const userId = UserProfile.localId;
     await transactionRepository.deleteAllUserTransactions();
     await goalRepository.deleteAll();
+    await progressRepository.deleteAllProgress(userId);
+    await achievementsRepository.deleteUserUnlocks(userId: userId);
+    await insights.deleteHistory(userId: userId);
     await profileRepository.deleteAll();
     _profile = await profileRepository.ensureLocalProfile();
     _safeNotify();

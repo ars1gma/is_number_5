@@ -20,4 +20,9 @@ abstract class LearningProgressRepository {
 
   /// Увеличивает число попыток и сохраняет лучший результат.
   Future<void> recordAttempt(String userId, String lessonSlug, int score);
+
+  /// Удаляет весь прогресс пользователя.
+  ///
+  /// Нужно при очистке пользовательских данных: учебный контент остаётся.
+  Future<int> deleteAllProgress(String userId);
 }

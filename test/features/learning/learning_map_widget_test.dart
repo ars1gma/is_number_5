@@ -30,6 +30,15 @@ class FakeContentRepository implements LearningContentRepository {
 }
 
 class FakeProgressRepository implements LearningProgressRepository {
+  @override
+  Future<int> deleteAllProgress(String userId) async {
+    final before = _items.length;
+    _items.removeWhere(
+      (key, _) => key.startsWith(_key(userId, '')),
+    );
+    return before - _items.length;
+  }
+
   FakeProgressRepository([Map<String, LessonProgress>? items])
       : _items = <String, LessonProgress>{...?items};
 

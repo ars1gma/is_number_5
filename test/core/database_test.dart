@@ -78,6 +78,67 @@ void main() {
       final amount = columns.firstWhere((c) => c['name'] == 'amount');
       expect(amount['type'], 'INTEGER');
     });
+
+    test('все денежные поля объявлены INTEGER, а не REAL', () async {
+      // float для денег недопустим: даёт ошибки округления.
+      const moneyColumns = <String, List<String>>{
+        'transactions': ['amount'],
+        'savings_goals': ['target_amount', 'current_amount'],
+      };
+
+      for (final entry in moneyColumns.entries) {
+        final columns = await db.rawQuery('PRAGMA table_info(${entry.key})');
+        for (final name in entry.value) {
+          final column = columns.firstWhere((c) => c['name'] == name);
+          expect(
+            column['type'],
+            'INTEGER',
+            reason: '${entry.key}.$name должен быть INTEGER',
+          );
+        }
+      }
+    });
+
+    test('версия схемы и число таблиц совпадают с ожиданием', () async {
+      final version = await db.getVersion();
+      expect(version, AppDatabase.schemaVersion);
+
+      // Каждая инструкция создаёт объект: таблицу или индекс.
+      final objects = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'",
+      );
+      expect(objects.length, AppDatabase.createStatements.length);
+    });
+
+    test('существующая база открывается повторно без потери данных', () async {
+      final path =
+          '${await databaseFactoryFfi.getDatabasesPath()}/version_test.db';
+      await databaseFactoryFfi.deleteDatabase(path);
+
+      Future<Database> open() => databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: AppDatabase.schemaVersion,
+          onCreate: (db, version) async {
+            for (final statement in AppDatabase.createStatements) {
+              await db.execute(statement);
+            }
+          },
+          onUpgrade: AppDatabase.migrate,
+        ),
+      );
+
+      final first = await open();
+      await ProfileRepository(first).ensureLocalProfile();
+      await first.close();
+
+      // Повторное открытие той же версии: версия не меняется, данные на месте.
+      final second = await open();
+      expect(await second.getVersion(), AppDatabase.schemaVersion);
+      expect(await ProfileRepository(second).getLocalProfile(), isNotNull);
+      await second.close();
+      await databaseFactoryFfi.deleteDatabase(path);
+    });
   });
 
   group('ProfileRepository', () {

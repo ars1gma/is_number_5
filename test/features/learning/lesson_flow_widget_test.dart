@@ -32,6 +32,13 @@ class _FakeProgressRepository implements LearningProgressRepository {
   final Map<String, int> attempts = <String, int>{};
 
   @override
+  Future<int> deleteAllProgress(String userId) async {
+    final removed = attempts.length;
+    attempts.clear();
+    return removed;
+  }
+
+  @override
   Future<LessonProgress?> getProgress(String userId, String lessonSlug) async =>
       null;
 

@@ -90,4 +90,15 @@ INNER JOIN lessons AS l ON l.id = p.lesson_id''';
       whereArgs: <dynamic>[userId, lessonId],
     );
   }
+
+  /// Удаляет весь прогресс пользователя.
+  ///
+  /// Нужно при очистке пользовательских данных: учебный контент остаётся,
+  /// а отметки о пройденных уроках сбрасываются.
+  @override
+  Future<int> deleteAllProgress(String userId) => _db.delete(
+    'lesson_progress',
+    where: 'user_id = ?',
+    whereArgs: <dynamic>[userId],
+  );
 }

@@ -1,10 +1,11 @@
+// Идентификатор пользователя один на всё приложение: значение живёт в core,
+// а здесь реэкспортируется, чтобы код обучения не заводил вторую константу.
+export '../../../core/constants/local_user.dart' show localUserId;
+
 /// Шкала, порог и локальный профиль зафиксированы в гиде (FIN-011, FIN-015).
 const int minScore = 0;
 const int maxScore = 100;
 const int completionThreshold = 60;
-
-/// Профиль один, авторизации нет. Все записи прогресса относятся к нему.
-const String localUserId = 'local';
 
 class LessonProgress {
   const LessonProgress({

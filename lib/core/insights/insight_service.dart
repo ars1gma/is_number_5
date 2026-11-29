@@ -90,4 +90,15 @@ class InsightService {
     );
     return rows.map((row) => row['rule_code']! as String).toSet();
   }
+
+  /// Удаляет историю показов пользователя.
+  ///
+  /// После очистки частотное ограничение перестаёт действовать: подсказки
+  /// можно показывать заново.
+  Future<int> deleteHistory({String userId = UserProfile.localId}) =>
+      _db.delete(
+        'insight_history',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
 }
