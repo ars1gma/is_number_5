@@ -51,18 +51,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    'FinBuddy',
+                    'Финансовый помощник',
                     style: theme.textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Учебный финансовый помощник',
-                    style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
-                    'FinBuddy помогает планировать бюджет, копить на цели и '
-                    'разбираться с финансовыми продуктами на учебных примерах.',
+                    'Учимся планировать бюджет, копить на цели и безопасно '
+                    'пользоваться финансовыми продуктами — на учебных примерах.',
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: AppSpacing.lg),
@@ -96,10 +91,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
-              child: AppPrimaryButton(
-                label: 'Начать',
-                onPressed: _selected == null ? null : _finish,
-                isLoading: _saving,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Неактивная кнопка сама по себе не объясняет причину:
+                  // подсказываем, что нужно сделать, пока профиль не выбран.
+                  if (_selected == null) ...[
+                    Text(
+                      'Выберите профиль, чтобы продолжить',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  AppPrimaryButton(
+                    label: 'Начать',
+                    onPressed: _selected == null ? null : _finish,
+                    isLoading: _saving,
+                  ),
+                ],
               ),
             ),
           ],
