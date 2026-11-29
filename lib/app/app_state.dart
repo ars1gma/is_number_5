@@ -3,10 +3,14 @@ import 'package:flutter/material.dart';
 import '../core/constants/profile_type.dart';
 import '../core/database/app_database.dart';
 import '../core/database/models/user_profile.dart';
+import '../core/database/repositories/learning_content_repository.dart';
+import '../core/database/repositories/learning_progress_repository.dart';
 import '../core/database/repositories/profile_repository.dart';
 import '../core/database/repositories/savings_goal_repository.dart';
 import '../core/database/repositories/transaction_repository.dart';
+import '../core/database/seeders/learning_content_seeder.dart';
 import '../core/insights/insight_service.dart';
+import '../features/learning/data/learning_repositories.dart';
 
 /// Состояние готовности приложения.
 enum AppStatus {
@@ -38,6 +42,8 @@ class AppState extends ChangeNotifier {
   TransactionRepository? _transactionRepository;
   SavingsGoalRepository? _goalRepository;
   InsightService? _insights;
+  LearningContentRepository? _learningContentRepository;
+  LearningProgressRepository? _learningProgressRepository;
 
   AppStatus get status => _status;
   Object? get startupError => _startupError;
@@ -63,6 +69,13 @@ class AppState extends ChangeNotifier {
   /// Создаётся вместе с базой, чтобы экраны не открывали соединение заново.
   InsightService get insights => _require(_insights);
 
+  /// Учебный контент и прогресс. Наружу отдаются интерфейсы: экраны не знают
+  /// про SQLite и не содержат SQL.
+  LearningContentRepository get learningContent =>
+      _require(_learningContentRepository);
+  LearningProgressRepository get learningProgress =>
+      _require(_learningProgressRepository);
+
   /// Открывает базу и загружает профиль.
   ///
   /// Любая ошибка переводит приложение в [AppStatus.failed]: пользователь
@@ -82,6 +95,11 @@ class AppState extends ChangeNotifier {
       _transactionRepository = TransactionRepository(db);
       _goalRepository = SavingsGoalRepository(db);
       _insights = InsightService(db);
+      _learningContentRepository = SqliteLearningContentRepository(db);
+      _learningProgressRepository = SqliteLearningProgressRepository(db);
+      // Контент лежит в Dart-константах. Повторная загрузка идемпотентна по
+      // slug и не трогает lesson_progress.
+      await LearningContentSeeder(db).seed();
       _profile = await _profileRepository!.ensureLocalProfile();
       _status = AppStatus.ready;
     } catch (error) {
