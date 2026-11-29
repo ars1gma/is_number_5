@@ -14,6 +14,10 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+  errors:
+    # SDK 3.50 помечает material.dart устаревшим, но весь интерфейс проекта
+    # построен на нём. Замена стека — отдельная задача, здесь её не делаем.
+    deprecated_member_use: ignore
 
 linter:
   # The lint rules applied to this project can be customized in the
