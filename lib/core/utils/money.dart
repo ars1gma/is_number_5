@@ -103,16 +103,4 @@ abstract final class Money {
     }
     return currencyCode;
   }
-
-  /// Склоняет слово по числу: `1 рубль`, `2 рубля`, `5 рублей`.
-  ///
-  /// Нужно для текстов вида «осталось накопить 5 000 рублей».
-  static String pluralize(int value, String one, String few, String many) {
-    final absolute = value.abs() % 100;
-    final last = absolute % 10;
-    if (absolute > 10 && absolute < 20) return many;
-    if (last == 1) return one;
-    if (last >= 2 && last <= 4) return few;
-    return many;
-  }
 }
