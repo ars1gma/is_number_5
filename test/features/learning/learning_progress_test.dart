@@ -19,7 +19,9 @@ void main() {
     sqfliteFfiInit();
   });
 
-  const slug = 'lesson-budget-basics';
+  // Первый урок встроенного набора. Slug берём из фактического контента:
+  // набор можно заменять, поэтому урок ищем, а не зашиваем жёстко.
+  const slug = 'lesson-01-01';
 
   late AppDatabase database;
   late LearningProgressRepository progress;

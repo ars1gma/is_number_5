@@ -107,6 +107,74 @@ void main() {
     );
   });
 
+  group('проверка позиций верных ответов', () {
+    test('при трёх вариантах четвёртая позиция не требуется', () {
+      // Позиции 3 не существует, если во всех вопросах по три варианта.
+      // Встроенный набор именно такой, и он обязан проходить проверку.
+      final course = pack();
+      final optionsCounts = {
+        for (final module in course.modules)
+          for (final lesson in module.lessons)
+            for (final question in lesson.questions) question.options.length,
+      };
+      expect(optionsCounts, {3});
+
+      final problems = validateCourseContent(course);
+      expect(
+        problems.where((p) => p.contains('позиции')),
+        isEmpty,
+        reason: 'требуется позиция, которой не может быть',
+      );
+    });
+
+    test('одинаковая позиция верных ответов ловится', () {
+      // Все верные ответы на одной позиции: ученик угадает, не читая вопрос.
+      final course = pack();
+      final patched = CourseContent(
+        slug: course.slug,
+        title: course.title,
+        description: course.description,
+        orderIndex: course.orderIndex,
+        modules: [
+          for (final module in course.modules)
+            ModuleContent(
+              slug: module.slug,
+              title: module.title,
+              description: module.description,
+              orderIndex: module.orderIndex,
+              lessons: [
+                for (final lesson in module.lessons)
+                  lesson.withQuestions([
+                    for (final question in lesson.questions)
+                      QuestionContent(
+                        id: question.id,
+                        questionText: question.questionText,
+                        questionType: question.questionType,
+                        orderIndex: question.orderIndex,
+                        explanation: question.explanation,
+                        options: [
+                          for (var i = 0; i < question.options.length; i++)
+                            AnswerOption(
+                              id: question.options[i].id,
+                              optionText: question.options[i].optionText,
+                              orderIndex: question.options[i].orderIndex,
+                              isCorrect: i == 0,
+                            ),
+                        ],
+                      ),
+                  ]),
+              ],
+            ),
+        ],
+      );
+
+      expect(
+        validateCourseContent(patched).join('\n'),
+        contains('позиции верных ответов нужно чередовать'),
+      );
+    });
+  });
+
   group('проверки ловят нарушения', () {
     test('два верных ответа в одиночном вопросе', () {
       final broken = _courseWithFirstOption(broken: (options) {

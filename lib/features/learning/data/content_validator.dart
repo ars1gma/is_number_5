@@ -34,7 +34,11 @@ const int minQuestionsPerLesson = 3;
 const int minOptionsPerQuestion = 3;
 const int maxOptionsPerQuestion = 5;
 
-/// Позиции, которые должны встречаться среди верных ответов курса.
+/// Сколько разных позиций верного ответа должно встречаться в курсе.
+///
+/// Требование ограничено снизу числом вариантов в вопросах: если во всём курсе
+/// по три варианта, позиции 3 не существует, и требовать её нельзя. Ориентир —
+/// [maxOptionsPerQuestion], но не больше фактического числа вариантов.
 const int variedCorrectPositions = 4;
 
 /// Проверяет набор контента и возвращает список найденных проблем.
@@ -46,6 +50,7 @@ List<String> validateCourseContent(CourseContent course) {
   _checkUniqueIdentifiers(course, problems);
 
   var questionTotal = 0;
+  var maxOptionsSeen = 0;
   final correctPositions = <int>{};
 
   for (final module in course.modules) {
@@ -73,6 +78,9 @@ List<String> validateCourseContent(CourseContent course) {
 
       for (final question in lesson.questions) {
         questionTotal++;
+        if (question.options.length > maxOptionsSeen) {
+          maxOptionsSeen = question.options.length;
+        }
         problems.addAll(_checkQuestion(question));
         if (question.questionType == QuestionType.single) {
           final correct = question.options.where((option) => option.isCorrect);
@@ -83,9 +91,13 @@ List<String> validateCourseContent(CourseContent course) {
   }
 
   // Верные ответы не должны стоять на одной позиции во всём курсе: иначе
-  // ученик угадывает, не читая вопрос.
-  if (questionTotal >= variedCorrectPositions) {
-    for (var position = 0; position < variedCorrectPositions; position++) {
+  // ученик угадывает, не читая вопрос. Сколько позиций требовать — зависит от
+  // числа вариантов: при трёх вариантах позиции 3 не существует.
+  final requiredPositions = variedCorrectPositions <= maxOptionsSeen
+      ? variedCorrectPositions
+      : maxOptionsSeen;
+  if (questionTotal >= requiredPositions) {
+    for (var position = 0; position < requiredPositions; position++) {
       if (correctPositions.contains(position)) continue;
       problems.add(
         'во всём курсе нет ни одного верного ответа на позиции $position: '
