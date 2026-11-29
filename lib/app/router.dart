@@ -39,9 +39,12 @@ abstract final class AppRoutes {
 ///
 /// Четыре основных раздела живут в [StatefulShellRoute]: у каждой вкладки
 /// свой стек и своё состояние прокрутки, а нижняя навигация не пересоздаётся.
-GoRouter createRouter() {
+GoRouter createRouter({Listenable? refreshListenable}) {
   return GoRouter(
     initialLocation: AppRoutes.home,
+    // Профиль и признак онбординга меняются в AppState: router должен
+    // перепроверить redirect, не пересоздаваясь вместе с экранами.
+    refreshListenable: refreshListenable,
     // Пока онбординг не пройден, все остальные экраны недоступны. После его
     // завершения сам онбординг больше не показывается.
     redirect: (context, state) {
