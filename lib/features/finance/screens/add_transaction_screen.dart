@@ -4,17 +4,15 @@ import 'package:provider/provider.dart';
 
 import '../../../app/app_state.dart';
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/constants/default_currency.dart';
+import '../../../core/utils/currency.dart';
 import '../../../core/constants/transaction_category.dart';
 import '../../../core/constants/transaction_type.dart';
 import '../../../core/database/models/transaction.dart';
-import '../../../core/utils/currency.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_inputs.dart';
-
-/// Валюта MVP — рубль. Выбора валюты в интерфейсе нет.
-const String _defaultCurrency = Currency.code;
 
 /// Экран добавления дохода или расхода.
 ///
@@ -95,7 +93,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
     final operation = Transaction(
       amountMinor: Money.parseToMinor(_amountController.text)!,
-      currency: _defaultCurrency,
+      currency: defaultCurrency,
       type: _type,
       category: category,
       description: _descriptionController.text.trim().isEmpty

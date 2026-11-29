@@ -4,15 +4,13 @@ import 'package:provider/provider.dart';
 
 import '../../../app/app_state.dart';
 import '../../../core/constants/app_sizes.dart';
-import '../../../core/database/models/savings_goal.dart';
+import '../../../core/constants/default_currency.dart';
 import '../../../core/utils/currency.dart';
+import '../../../core/database/models/savings_goal.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_inputs.dart';
-
-/// Валюта MVP — рубль. Выбора валюты в интерфейсе нет.
-const String _defaultCurrency = Currency.code;
 
 /// Экран создания и редактирования цели.
 ///
@@ -39,7 +37,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
   DateTime? _targetDate;
   bool _loading = true;
   bool _saving = false;
-  String? _currency = _defaultCurrency;
+  String? _currency = defaultCurrency;
   String? _loadError;
 
   @override
@@ -125,7 +123,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
               ? '0'
               : _currentController.text) ??
           0,
-      currency: _currency ?? _defaultCurrency,
+      currency: _currency ?? defaultCurrency,
       targetDate: _targetDate,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
@@ -219,7 +217,9 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                       if (value == null || value.trim().isEmpty) return null;
                       final parsed = Money.parseToMinor(value);
                       if (parsed == null) return 'Введите сумму числом';
-                      if (parsed < 0) return 'Сумма не может быть отрицательной';
+                      if (parsed < 0) {
+                        return 'Сумма не может быть отрицательной';
+                      }
                       return null;
                     },
                   ),
