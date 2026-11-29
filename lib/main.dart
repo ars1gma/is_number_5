@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'app/app.dart';
 
@@ -15,14 +13,6 @@ void main() {
   runZonedGuarded(
     () {
       WidgetsFlutterBinding.ensureInitialized();
-
-      // На Windows нет нативного sqflite: подключаем ffi-драйвер до того,
-      // как AppState откроет базу с профилем и признаком онбординга.
-      // На мобильных платформах используется обычный sqflite.
-      if (Platform.isWindows) {
-        sqfliteFfiInit();
-        databaseFactory = databaseFactoryFfi;
-      }
 
       FlutterError.onError = (details) {
         FlutterError.presentError(details);
