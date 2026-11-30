@@ -15,7 +15,11 @@ class GoalProgress {
   final int currentAmountMinor;
 
   /// Накоплено ли уже достаточно.
-  bool get isReached => currentAmountMinor >= targetAmountMinor;
+  ///
+  /// При некорректной целевой сумме цель не считается достигнутой — так же,
+  /// как [ratio] и [percent] возвращают 0 в этом случае.
+  bool get isReached =>
+      targetAmountMinor > 0 && currentAmountMinor >= targetAmountMinor;
 
   /// Сколько осталось накопить. Никогда не бывает отрицательным.
   int get remainingAmountMinor {

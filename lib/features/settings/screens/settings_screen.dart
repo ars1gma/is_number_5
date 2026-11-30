@@ -23,12 +23,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _changeProfile(ProfileType type) async {
     setState(() => _busy = true);
-    await context.read<AppState>().changeProfileType(type);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Профиль изменён: ${type.title}')),
-    );
+    try {
+      await context.read<AppState>().changeProfileType(type);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Профиль изменён: ${type.title}')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось изменить профиль: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _confirmClear() async {
@@ -41,7 +49,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'уроков, достижения и история подсказок. Онбординг придётся пройти '
           'заново.\n\n'
           'Курсы, модули, уроки и задания останутся доступными: системный '
-          'учебный контент не удаляется.',
+          'учебный контент не удаляется. Учебные (TEST) операции тоже '
+          'остаются.',
         ),
         actions: [
           TextButton(
@@ -59,12 +68,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirmed != true || !mounted) return;
 
     setState(() => _busy = true);
-    await context.read<AppState>().clearUserData();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Пользовательские данные удалены')),
-    );
+    try {
+      await context.read<AppState>().clearUserData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Пользовательские данные удалены')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось удалить данные: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override

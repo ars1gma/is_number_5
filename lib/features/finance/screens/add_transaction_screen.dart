@@ -123,11 +123,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final firstDate = now.subtract(const Duration(days: 365 * 5));
+    final lastDate = now;
+    final initialDate = _date.isBefore(firstDate)
+        ? firstDate
+        : _date.isAfter(lastDate)
+            ? lastDate
+            : _date;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
-      firstDate: now.subtract(const Duration(days: 365 * 5)),
-      lastDate: now,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
       helpText: 'Дата операции',
     );
     if (picked != null) setState(() => _date = picked);

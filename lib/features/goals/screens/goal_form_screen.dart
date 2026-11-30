@@ -35,10 +35,12 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
   final _currentController = TextEditingController();
 
   DateTime? _targetDate;
+  DateTime? _initialTargetDate;
   bool _loading = true;
   bool _saving = false;
   String? _currency = defaultCurrency;
   String? _loadError;
+  SavingsGoal? _existingGoal;
 
   @override
   void initState() {
@@ -64,6 +66,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
 
     try {
       final goal = await context.read<AppState>().goals.getById(id);
+      if (!mounted) return;
       if (goal == null) {
         setState(() {
           _loadError = 'Цель не найдена';
@@ -78,9 +81,12 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
         goal.currentAmountMinor,
       );
       _targetDate = goal.targetDate;
+      _initialTargetDate = goal.targetDate;
       _currency = goal.currency;
+      _existingGoal = goal;
       setState(() => _loading = false);
     } catch (error) {
+      if (!mounted) return;
       setState(() {
         _loadError = 'Не удалось загрузить цель: $error';
         _loading = false;
@@ -90,11 +96,19 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final firstDate = now;
+    final lastDate = now.add(const Duration(days: 365 * 30));
+    final rawInitial = _targetDate ?? now.add(const Duration(days: 90));
+    final initialDate = rawInitial.isBefore(firstDate)
+        ? firstDate
+        : rawInitial.isAfter(lastDate)
+            ? lastDate
+            : rawInitial;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _targetDate ?? now.add(const Duration(days: 90)),
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 365 * 30)),
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
       helpText: 'Срок достижения цели',
     );
     if (picked != null) setState(() => _targetDate = picked);
@@ -104,7 +118,9 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_saving) return;
 
-    final targetError = Validators.targetDate(_targetDate);
+    final targetDateChanged = _targetDate != _initialTargetDate;
+    final targetError =
+        targetDateChanged ? Validators.targetDate(_targetDate) : null;
     if (targetError != null) {
       _showMessage(targetError);
       return;
@@ -113,6 +129,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
     setState(() => _saving = true);
 
     final state = context.read<AppState>();
+    final existing = _existingGoal;
     final goal = SavingsGoal(
       id: widget.goalId,
       title: _titleController.text.trim(),
@@ -125,7 +142,8 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
           0,
       currency: _currency ?? defaultCurrency,
       targetDate: _targetDate,
-      createdAt: DateTime.now(),
+      status: existing?.status ?? SavingsGoalStatus.active,
+      createdAt: existing?.createdAt ?? DateTime.now(),
       updatedAt: DateTime.now(),
     );
 
@@ -219,6 +237,9 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                       if (parsed == null) return 'Введите сумму числом';
                       if (parsed < 0) {
                         return 'Сумма не может быть отрицательной';
+                      }
+                      if (parsed > AppLimits.maxAmountMinor) {
+                        return 'Слишком большая сумма';
                       }
                       return null;
                     },

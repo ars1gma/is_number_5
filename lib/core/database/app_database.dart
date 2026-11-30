@@ -25,6 +25,17 @@ class AppDatabase {
 
   Database? _database;
 
+  /// Открытое соединение с базой.
+  ///
+  /// Доступно только после [open]; используется для атомарных операций.
+  Database get db {
+    final database = _database;
+    if (database == null || !database.isOpen) {
+      throw StateError('База данных не открыта');
+    }
+    return database;
+  }
+
   /// Таблицы и индексы в порядке создания.
   static const List<String> createStatements = [
     _createProfiles,
