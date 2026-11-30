@@ -8,7 +8,9 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/local_user.dart';
 import '../../../core/database/models/savings_goal.dart';
 import '../../../core/insights/insight_templates.dart';
+import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_cards.dart';
+import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/app_headers.dart';
 import '../../../core/widgets/app_progress.dart';
 
@@ -16,12 +18,17 @@ import '../../../core/widgets/app_progress.dart';
 class _HomeData {
   const _HomeData({
     required this.insight,
+    required this.isFallbackInsight,
     required this.goals,
     required this.completedLessons,
     required this.totalLessons,
   });
 
   final Insight insight;
+
+  /// Резервная подсказка показывается отдельным сообщением: это не подсказка
+  /// под конкретный профиль, а общий совет.
+  final bool isFallbackInsight;
   final List<SavingsGoal> goals;
   final int completedLessons;
   final int totalLessons;
@@ -29,7 +36,11 @@ class _HomeData {
 
 /// Главный экран: подсказка дня и краткая сводка прогресса.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.insightOverride});
+
+  /// Подмена подсказки в тестах и для проверки пустого состояния.
+  /// В приложении подсказку выбирает [InsightService] через [AppState].
+  final Insight? insightOverride;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -64,13 +75,15 @@ class _HomeScreenState extends State<HomeScreen> {
     // никогда — выполненная цель получает статус COMPLETED и из активных
     // выпадает.
     final goals = await state.goals.getAll();
-    final insight =
+    final insight = widget.insightOverride ??
         await state.insights.selectFor(state.profileType, goals: goals) ??
         InsightCatalog.fallback;
 
     // Показ фиксируем сразу: история нужна, чтобы не повторять одну и ту же
-    // подсказку каждый день.
-    await state.insights.recordShown(insight);
+    // подсказку каждый день. Подменённую подсказку в историю не пишем.
+    if (widget.insightOverride == null) {
+      await state.insights.recordShown(insight);
+    }
 
     // Сводка обучения строится по тем же репозиториям, что и карта уроков.
     // UI не знает про SQL: данные приходят через интерфейсы из AppState.
@@ -87,6 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return _HomeData(
       insight: insight,
+      isFallbackInsight: insight.code == InsightCatalog.fallback.code,
       goals: goals,
       completedLessons: completedLessons,
       totalLessons: totalLessons,
@@ -155,13 +169,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   title: 'Сегодня',
                   subtitle: 'Подсказка и ваш прогресс',
                 ),
-                InsightCard(
-                  title: data.insight.title,
-                  whatNoticed: data.insight.whatNoticed,
-                  whyItMatters: data.insight.whyItMatters,
-                  suggestion: data.insight.suggestion,
-                  onDetails: () => context.go(AppRoutes.learning),
-                ),
+                if (data.isFallbackInsight)
+                  AppInlineMessage(
+                    title: 'Подсказка пока общая',
+                    text: data.insight.suggestion,
+                    action: AppSecondaryButton(
+                      label: 'Открыть финансы',
+                      expand: false,
+                      onPressed: () => context.go(AppRoutes.finance),
+                    ),
+                  )
+                else
+                  InsightCard(
+                    title: data.insight.title,
+                    whatNoticed: data.insight.whatNoticed,
+                    whyItMatters: data.insight.whyItMatters,
+                    suggestion: data.insight.suggestion,
+                    onDetails: () => context.go(AppRoutes.learning),
+                  ),
                 const SizedBox(height: AppSpacing.lg),
                 _GoalsSummary(goals: data.goals),
                 const SizedBox(height: AppSpacing.lg),
@@ -169,6 +194,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   completed: data.completedLessons,
                   total: data.totalLessons,
                 ),
+                const SizedBox(height: AppSpacing.lg),
+                const _FinanceShortcut(),
               ],
             ),
           );
@@ -306,6 +333,43 @@ class _LearningSummary extends StatelessWidget {
                     ),
                   ],
                 ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Короткий вход в раздел финансов с Главной.
+class _FinanceShortcut extends StatelessWidget {
+  const _FinanceShortcut();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const AppSectionHeader(
+          title: 'Финансы',
+          subtitle: 'Доходы и расходы в одном месте',
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppCard(
+          onTap: () => context.go(AppRoutes.finance),
+          child: Row(
+            children: [
+              Icon(
+                Icons.account_balance_wallet_outlined,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              const Expanded(
+                child: Text('Посмотреть операции и добавить свои'),
+              ),
+              const Icon(Icons.chevron_right),
+            ],
+          ),
         ),
       ],
     );
