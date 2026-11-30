@@ -6,6 +6,7 @@ import '../../../app/app_state.dart';
 import '../../../app/router.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/local_user.dart';
+import '../../../core/constants/profile_type.dart';
 import '../../../core/database/models/savings_goal.dart';
 import '../../../core/insights/insight_templates.dart';
 import '../../../core/widgets/app_buttons.dart';
@@ -50,6 +51,13 @@ class _HomeScreenState extends State<HomeScreen> {
   late final AppState _appState;
   Future<_HomeData>? _future;
 
+  /// Выбранная подсказка держится, пока экран жив, и меняется только по
+  /// явному обновлению или при смене профиля. Иначе каждое уведомление
+  /// [AppState] выбирало бы новую подсказку: текст менялся бы на глазах у
+  /// ученика, а `insight_history` заполнялась бы показами, которых не было.
+  Insight? _insight;
+  ProfileType? _insightProfile;
+
   @override
   void initState() {
     super.initState();
@@ -67,23 +75,15 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<_HomeData> _load() async {
-    final state = context.read<AppState>();
+  Future<_HomeData> _load({bool refreshInsight = false}) async {
+    final state = _appState;
 
     // Цели нужны и для сводки, и для правил подсказки. Берём все неархивные,
     // а не только активные: иначе правило «цель достигнута» не сработает
     // никогда — выполненная цель получает статус COMPLETED и из активных
     // выпадает.
     final goals = await state.goals.getAll();
-    final insight = widget.insightOverride ??
-        await state.insights.selectFor(state.profileType, goals: goals) ??
-        InsightCatalog.fallback;
-
-    // Показ фиксируем сразу: история нужна, чтобы не повторять одну и ту же
-    // подсказку каждый день. Подменённую подсказку в историю не пишем.
-    if (widget.insightOverride == null) {
-      await state.insights.recordShown(insight);
-    }
+    final insight = await _resolveInsight(goals, refresh: refreshInsight);
 
     // Сводка обучения строится по тем же репозиториям, что и карта уроков.
     // UI не знает про SQL: данные приходят через интерфейсы из AppState.
@@ -107,11 +107,40 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Возвращает подсказку и фиксирует показ ровно один раз.
+  ///
+  /// Новый выбор происходит при первом построении, по явному обновлению
+  /// (`refresh`) и при смене профиля. Подменённая подсказка из тестов в
+  /// историю не пишется.
+  Future<Insight> _resolveInsight(
+    List<SavingsGoal> goals, {
+    required bool refresh,
+  }) async {
+    final override = widget.insightOverride;
+    if (override != null) return override;
+
+    final profileType = _appState.profileType;
+    final cached = _insight;
+    if (!refresh && cached != null && _insightProfile == profileType) {
+      return cached;
+    }
+
+    final selected = await _appState.insights
+            .selectFor(profileType, goals: goals) ??
+        InsightCatalog.fallback;
+    // Показ фиксируем сразу: история нужна, чтобы не повторять одну и ту же
+    // подсказку каждый день.
+    await _appState.insights.recordShown(selected);
+    _insight = selected;
+    _insightProfile = profileType;
+    return selected;
+  }
+
   Future<void> _reload() async {
     // Работу запускаем до setState: если вернуть Future прямо из замыкания,
     // Flutter сообщает об ошибке «setState() callback argument returned a
-    // Future».
-    final future = _load();
+    // Future». Явное обновление — единственный жест, который меняет подсказку.
+    final future = _load(refreshInsight: true);
     setState(() {
       _future = future;
     });

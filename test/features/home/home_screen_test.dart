@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:finance_assistant/app/app_state.dart';
 import 'package:finance_assistant/app/router.dart';
 import 'package:finance_assistant/core/constants/local_user.dart';
@@ -11,6 +13,7 @@ import 'package:finance_assistant/features/learning/data/learning_content_source
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -191,6 +194,57 @@ void main() {
     await tester.tap(find.text('Посмотреть операции и добавить свои'));
     await tester.pumpAndSettle();
     expect(find.text('Раздел финансов'), findsOneWidget);
+  });
+
+  testWidgets('подсказка не меняется от уведомлений и пишется в историю один раз',
+      (tester) async {
+    final directory = Directory.systemTemp.createTempSync('home_screen_test');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final databasePath = p.join(directory.path, 'test.db');
+
+    final state = AppState(
+      database: AppDatabase(
+        factoryOverride: databaseFactoryFfi,
+        databasePathOverride: databasePath,
+      ),
+      contentSource: InMemoryLearningContentSource(course()),
+    );
+    await tester.runAsync(state.initialize);
+    addTearDown(state.dispose);
+
+    await tester.pumpWidget(buildApp(state));
+    await _settle(tester);
+
+    final shownFirst = tester.widget<InsightCard>(find.byType(InsightCard)).title;
+
+    // Уведомления приходят от целей, операций и прогресса обучения. Раньше
+    // каждое из них выбирало новую подсказку и дописывало её в историю.
+    for (var i = 0; i < 3; i++) {
+      state.notifyLearningChanged();
+      await _settle(tester);
+    }
+
+    expect(
+      tester.widget<InsightCard>(find.byType(InsightCard)).title,
+      shownFirst,
+      reason: 'подсказка не должна меняться сама по себе',
+    );
+
+    final reader = AppDatabase(
+      factoryOverride: databaseFactoryFfi,
+      databasePathOverride: databasePath,
+    );
+    final rows = await tester.runAsync(() async {
+      final db = await reader.open();
+      final history = await db.query('insight_history');
+      await reader.close();
+      return history;
+    });
+    expect(
+      rows!.length,
+      1,
+      reason: 'показ фиксируется один раз, а не на каждое уведомление',
+    );
   });
 
   testWidgets('главная не переполняет экран 390×844', (tester) async {
