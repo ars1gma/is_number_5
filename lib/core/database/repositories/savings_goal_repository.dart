@@ -43,49 +43,57 @@ class SavingsGoalRepository {
     return SavingsGoal.fromMap(rows.first);
   }
 
+  SavingsGoal _normalize(SavingsGoal goal) {
+    if (goal.status == SavingsGoalStatus.archived) return goal;
+    final reached = goal.targetAmountMinor > 0 &&
+        goal.currentAmountMinor >= goal.targetAmountMinor;
+    return goal.copyWith(
+      status: reached ? SavingsGoalStatus.completed : SavingsGoalStatus.active,
+    );
+  }
+
   /// Создаёт цель и возвращает её идентификатор.
   Future<int> create(SavingsGoal goal) async {
-    final row = goal.toMap();
+    final normalized = _normalize(
+      goal.copyWith(createdAt: goal.createdAt ?? DateTime.now()),
+    );
+    final row = normalized.copyWith(updatedAt: DateTime.now()).toMap();
     row.remove('id');
     return _db.insert('savings_goals', row);
   }
 
   /// Обновляет цель. Возвращает число изменённых строк.
   ///
-  /// Статус пересчитывается по суммам и здесь: цель сохраняют не только через
-  /// [updateCurrentAmount], но и из формы цели. Иначе цель с накопленной
-  /// суммой, равной целевой, осталась бы `ACTIVE`.
-  ///
-  /// Явно заданные `COMPLETED` и `ARCHIVED` сохраняются: архивирование —
-  /// решение пользователя, а не следствие сумм.
+  /// Статус пересчитывается по суммам: любая неархивная цель становится
+  /// `COMPLETED` при достижении суммы и `ACTIVE`, если сумма ещё не набрана.
+  /// `ARCHIVED` сохраняется как решение пользователя.
   Future<int> update(SavingsGoal goal) async {
     final id = goal.id;
     if (id == null) return 0;
 
-    final normalized = goal.status == SavingsGoalStatus.active
-        ? goal.copyWith(
-            status: goal.currentAmountMinor >= goal.targetAmountMinor
-                ? SavingsGoalStatus.completed
-                : SavingsGoalStatus.active,
-          )
-        : goal;
+    final existing = await getById(id);
+    if (existing == null) return 0;
 
+    final normalized = _normalize(
+      goal.copyWith(
+        // Время создания — неизменяемое поле записи.
+        createdAt: existing.createdAt ?? goal.createdAt,
+      ),
+    );
     final row = normalized.copyWith(updatedAt: DateTime.now()).toMap();
     row.remove('id');
     return _db.update('savings_goals', row, where: 'id = ?', whereArgs: [id]);
   }
 
   /// Меняет накопленную сумму и, при достижении цели, её статус.
+  ///
+  /// Архивные цели не переоткрываются автоматически: сумма обновляется, но
+  /// статус `ARCHIVED` сохраняется.
   Future<int> updateCurrentAmount(int id, int currentAmountMinor) async {
     final goal = await getById(id);
     if (goal == null) return 0;
 
-    final updated = goal.copyWith(
-      currentAmountMinor: currentAmountMinor,
-      status: currentAmountMinor >= goal.targetAmountMinor
-          ? SavingsGoalStatus.completed
-          : SavingsGoalStatus.active,
-    );
+    final updated = goal.copyWith(currentAmountMinor: currentAmountMinor);
     return update(updated);
   }
 

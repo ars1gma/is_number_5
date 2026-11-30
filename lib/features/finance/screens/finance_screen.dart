@@ -63,7 +63,7 @@ class FinanceScreenState extends State<FinanceScreen> {
 
   Future<void> _confirmDelete(Transaction operation) async {
     final id = operation.id;
-    if (id == null) return;
+    if (id == null || !operation.isUserOperation) return;
 
     final confirmed = await showDialog<bool>(
       context: context,

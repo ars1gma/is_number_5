@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants/profile_type.dart';
+import '../core/constants/transaction_type.dart';
 import '../core/database/app_database.dart';
 import '../core/database/models/user_profile.dart';
 import '../core/database/repositories/learning_content_repository.dart';
@@ -141,8 +142,7 @@ class AppState extends ChangeNotifier {
     final repository = _profileRepository;
     if (repository == null) return;
 
-    await repository.updateProfileType(type);
-    await repository.completeOnboarding();
+    await repository.saveOnboardingChoice(type);
     _profile = await repository.getLocalProfile();
     _safeNotify();
   }
@@ -180,13 +180,34 @@ class AppState extends ChangeNotifier {
     }
 
     const userId = UserProfile.localId;
-    await transactionRepository.deleteAllUserTransactions();
-    await goalRepository.deleteAll();
-    await progressRepository.deleteAllProgress(userId);
-    await achievementsRepository.deleteUserUnlocks(userId: userId);
-    await insights.deleteHistory(userId: userId);
-    await profileRepository.deleteAll();
-    _profile = await profileRepository.ensureLocalProfile();
+    final db = _database.db;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'transactions',
+        where: 'source = ?',
+        whereArgs: [TransactionSource.user.code],
+      );
+      await txn.delete('savings_goals');
+      await txn.delete(
+        'lesson_progress',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+      await txn.delete(
+        'user_achievements',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+      await txn.delete(
+        'insight_history',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+      await txn.delete('profiles');
+      await txn.insert('profiles', UserProfile.initial().toMap());
+    });
+
+    _profile = await profileRepository.getLocalProfile();
     _safeNotify();
   }
 

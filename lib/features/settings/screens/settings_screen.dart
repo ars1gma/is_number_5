@@ -23,12 +23,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _changeProfile(ProfileType type) async {
     setState(() => _busy = true);
-    await context.read<AppState>().changeProfileType(type);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Профиль изменён: ${type.title}')),
-    );
+    try {
+      await context.read<AppState>().changeProfileType(type);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Профиль изменён: ${type.title}')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось изменить профиль: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _confirmClear() async {
@@ -37,8 +45,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Удалить пользовательские данные?'),
         content: const Text(
-          'Будут удалены ваши операции, цели и выбранный профиль. '
-          'Учебные материалы останутся доступными.',
+          'Будут удалены ваши операции, цели, прогресс обучения, '
+          'разблокированные достижения, история подсказок и выбранный '
+          'профиль. Учебные курсы, уроки, вопросы и каталог достижений '
+          'останутся доступными. Учебные (TEST) операции не удаляются.',
         ),
         actions: [
           TextButton(
@@ -56,12 +66,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirmed != true || !mounted) return;
 
     setState(() => _busy = true);
-    await context.read<AppState>().clearUserData();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Пользовательские данные удалены')),
-    );
+    try {
+      await context.read<AppState>().clearUserData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Пользовательские данные удалены')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось удалить данные: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override

@@ -58,7 +58,36 @@ class ProfileRepository {
       whereArgs: [id],
     );
     if (updated == 0) {
-      await save(UserProfile.initial(type: type, now: now));
+      await save(
+        UserProfile.initial(type: type, now: now).copyWith(
+          onboardingCompleted: true,
+        ),
+      );
+    }
+  }
+
+  /// Сохраняет выбор профиля и завершение онбординга одной записью.
+  Future<void> saveOnboardingChoice(
+    ProfileType type, {
+    String id = UserProfile.localId,
+  }) async {
+    final now = DateTime.now();
+    final updated = await _db.update(
+      'profiles',
+      {
+        'profile_type': type.code,
+        'onboarding_completed': 1,
+        'updated_at': now.toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (updated == 0) {
+      await save(
+        UserProfile.initial(type: type, now: now).copyWith(
+          onboardingCompleted: true,
+        ),
+      );
     }
   }
 
