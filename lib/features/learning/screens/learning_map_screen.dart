@@ -198,7 +198,8 @@ class _LessonTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AppCard(
-      onTap: () => context.push(AppRoutes.lesson(lesson.slug)),
+      // Урок открывается с теории: сначала объяснение, потом задания.
+      onTap: () => context.push(AppRoutes.lessonTheory(lesson.slug)),
       child: Row(
         children: [
           Icon(

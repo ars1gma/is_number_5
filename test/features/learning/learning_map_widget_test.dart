@@ -130,6 +130,18 @@ void main() {
                         child: Text('Открыт ${state.pathParameters['slug']}'),
                       ),
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'theory',
+                        builder: (context, state) => Scaffold(
+                          body: Center(
+                            child: Text(
+                              'Теория ${state.pathParameters['slug']}',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -161,7 +173,9 @@ void main() {
     await tester.tap(find.text('Третий'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Открыт lesson-c'), findsOneWidget);
+    // Урок начинается с теории, а не сразу с заданий.
+    expect(find.text('Теория lesson-c'), findsOneWidget);
+    expect(find.text('Открыт lesson-c'), findsNothing);
   });
 
   testWidgets('пустое состояние объясняет, что контент ещё не загружен',

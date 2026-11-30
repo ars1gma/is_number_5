@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/app_state.dart';
+import '../../../app/router.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_cards.dart';
@@ -63,6 +65,14 @@ class TheoryScreen extends StatelessWidget {
                 text:
                     'Материалы объясняют принципы и не содержат рекомендаций '
                     'покупать конкретные бумаги или оформлять кредитные продукты.',
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              // Дальше — задания. Заменяем теорию в стеке, чтобы возврат с
+              // экрана вопросов вёл к карте обучения, а не обратно к теории.
+              AppPrimaryButton(
+                label: 'К заданиям',
+                onPressed: () =>
+                    context.pushReplacement(AppRoutes.lesson(lessonSlug)),
               ),
             ],
           );

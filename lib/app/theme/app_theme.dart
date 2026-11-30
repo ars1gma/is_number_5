@@ -130,21 +130,30 @@ abstract final class AppTheme {
       dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(AppControlSize.buttonHeight),
+          // Ширина конечная: `Size.fromHeight` даёт `Size(double.infinity, h)`,
+          // и кнопка требует бесконечную ширину. В `Row` это ломает layout,
+          // а полную ширину задаёт `expand` в AppPrimaryButton/AppSecondaryButton.
+          minimumSize: const Size(64, AppControlSize.buttonHeight),
           textStyle: AppTextStyles.button,
           shape: buttonShape,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          minimumSize: const Size.fromHeight(AppControlSize.buttonHeight),
+          // Ширина конечная: `Size.fromHeight` даёт `Size(double.infinity, h)`,
+          // и кнопка требует бесконечную ширину. В `Row` это ломает layout,
+          // а полную ширину задаёт `expand` в AppPrimaryButton/AppSecondaryButton.
+          minimumSize: const Size(64, AppControlSize.buttonHeight),
           textStyle: AppTextStyles.button,
           shape: buttonShape,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(AppControlSize.buttonHeight),
+          // Ширина конечная: `Size.fromHeight` даёт `Size(double.infinity, h)`,
+          // и кнопка требует бесконечную ширину. В `Row` это ломает layout,
+          // а полную ширину задаёт `expand` в AppPrimaryButton/AppSecondaryButton.
+          minimumSize: const Size(64, AppControlSize.buttonHeight),
           textStyle: AppTextStyles.button,
           side: BorderSide(color: border),
           shape: buttonShape,
