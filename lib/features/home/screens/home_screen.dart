@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../app/app_state.dart';
 import '../../../app/router.dart';
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/constants/local_user.dart';
 import '../../../core/database/models/savings_goal.dart';
 import '../../../core/insights/insight_templates.dart';
 import '../../../core/widgets/app_cards.dart';
@@ -35,12 +36,24 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  late final AppState _appState;
   Future<_HomeData>? _future;
 
   @override
   void initState() {
     super.initState();
+    _appState = context.read<AppState>();
+    // Сводки должны обновляться и после прохождения урока, и если экран
+    // сохранился в стеке вкладки: возвращаться к Главной и тянуть вручную
+    // обновление не требуется.
+    _appState.addListener(_reloadFromState);
     _future = _load();
+  }
+
+  @override
+  void dispose() {
+    _appState.removeListener(_reloadFromState);
+    super.dispose();
   }
 
   Future<_HomeData> _load() async {
@@ -59,9 +72,18 @@ class _HomeScreenState extends State<HomeScreen> {
     // подсказку каждый день.
     await state.insights.recordShown(insight);
 
-    // Учебных таблиц пока нет — наполнение появится в задачах по обучению.
-    const totalLessons = 0;
-    const completedLessons = 0;
+    // Сводка обучения строится по тем же репозиториям, что и карта уроков.
+    // UI не знает про SQL: данные приходят через интерфейсы из AppState.
+    final modules = await state.learningContent.getModules();
+    final lessons = modules.expand((module) => module.lessons).toList();
+    final slugs = lessons.map((lesson) => lesson.slug).toSet();
+    final records = await state.learningProgress.getAllProgress(localUserId);
+    final totalLessons = lessons.length;
+    // В знаменателе и числителе — только уроки текущего набора: устаревшая
+    // запись об удалённом уроке не должна завышать прогресс.
+    final completedLessons = records
+        .where((item) => item.completed && slugs.contains(item.lessonSlug))
+        .length;
 
     return _HomeData(
       insight: insight,
@@ -80,6 +102,16 @@ class _HomeScreenState extends State<HomeScreen> {
       _future = future;
     });
     await future;
+  }
+
+  /// Перечитывает сводки, когда состояние приложения изменилось.
+  /// Ошибки остаются в [FutureBuilder], поэтому Future здесь не ожидается.
+  void _reloadFromState() {
+    if (!mounted) return;
+    final future = _load();
+    setState(() {
+      _future = future;
+    });
   }
 
   @override
