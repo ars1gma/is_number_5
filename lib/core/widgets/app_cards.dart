@@ -4,13 +4,13 @@ import '../constants/app_sizes.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_semantic_colors.dart';
 
-/// Базовая карточка приложения.
+/// Базовая карточка приложения в стиле FinBuddy.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
     this.onTap,
-    this.padding = const EdgeInsets.all(AppSpacing.md),
+    this.padding = const EdgeInsets.all(19),
     this.backgroundColor,
     this.borderColor,
   });
@@ -28,13 +28,14 @@ class AppCard extends StatelessWidget {
 
     return Card(
       color: backgroundColor ?? base.color,
+      elevation: 0,
       margin: EdgeInsets.zero,
-      shape: borderColor == null
-          ? base.shape
-          : RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              side: BorderSide(color: borderColor!),
-            ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: borderColor == null
+            ? BorderSide.none
+            : BorderSide(color: borderColor!),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -44,10 +45,7 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// Карточка финансовой подсказки.
-///
-/// Структура объясняет пользователю три вещи: что заметили, почему это важно
-/// и что можно попробовать. Это требование объяснимости подсказок.
+/// Карточка финансовой подсказки с маскотом Финни 🐱.
 class InsightCard extends StatelessWidget {
   const InsightCard({
     super.key,
@@ -62,37 +60,43 @@ class InsightCard extends StatelessWidget {
   final String whatNoticed;
   final String whyItMatters;
   final String suggestion;
-
-  /// Необязательное действие: показать подробнее или открыть обучение.
   final VoidCallback? onDetails;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final semantics = AppSemanticColors.of(context);
 
     return AppCard(
-      backgroundColor: theme.colorScheme.primary.withValues(
-        alpha: AppOpacity.selected,
-      ),
-      borderColor: theme.colorScheme.primary.withValues(
-        alpha: AppOpacity.outline,
-      ),
+      backgroundColor: isDark
+          ? AppColors.darkSurfaceMuted
+          : AppColors.primaryLight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.lightbulb_outline,
-                size: AppIconSize.md,
-                color: theme.colorScheme.primary,
-              ),
+              const Text('🐱', style: TextStyle(fontSize: 32)),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleMedium,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Финни говорит:',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -61,11 +61,11 @@ abstract final class AppControlSize {
   static const double progressBar = 8;
 }
 
-/// Радиусы скругления.
+/// Радиусы скругления в стиле FinBuddy.
 abstract final class AppRadius {
-  static const double sm = 8;
-  static const double md = 12;
-  static const double lg = 20;
+  static const double sm = 12;
+  static const double md = 23;
+  static const double lg = 28;
 
   /// Скругление для «таблеток» и круглых индикаторов.
   static const double pill = 999;

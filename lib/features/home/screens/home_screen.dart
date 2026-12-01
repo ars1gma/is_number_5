@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../app/app_state.dart';
 import '../../../app/router.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/local_user.dart';
 import '../../../core/constants/profile_type.dart';
@@ -172,6 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: FutureBuilder<_HomeData>(
         future: _future,
+
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -189,14 +191,28 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final data = snapshot.data!;
+          final isDark = Theme.of(context).brightness == Brightness.dark;
           return RefreshIndicator(
             onRefresh: _reload,
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
               children: [
-                const AppScreenHeader(
-                  title: 'Сегодня',
-                  subtitle: 'Подсказка и ваш прогресс',
+                Row(
+                  children: [
+                    const Expanded(
+                      child: AppScreenHeader(
+                        title: 'Привет! 🌿',
+                        subtitle: 'Давай управлять деньгами вместе',
+                      ),
+                    ),
+                    CircleAvatar(
+                      radius: 25,
+                      backgroundColor: isDark
+                          ? AppColors.darkSurfaceMuted
+                          : AppColors.primaryLight,
+                      child: const Text('🐱', style: TextStyle(fontSize: 27)),
+                    ),
+                  ],
                 ),
                 if (data.isFallbackInsight)
                   AppInlineMessage(
@@ -253,23 +269,23 @@ class _GoalsSummary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AppSectionHeader(
-            title: 'Цели',
+            title: 'Твоя цель 🎯',
             subtitle: 'Пока ни одной цели',
           ),
           const SizedBox(height: AppSpacing.sm),
           AppCard(
             onTap: () => context.go(AppRoutes.goals),
-            child: Row(
+            child: const Row(
               children: [
-                Icon(Icons.flag_outlined, color: theme.colorScheme.primary),
-                const SizedBox(width: AppSpacing.sm),
-                const Expanded(
+                Text('🎯', style: TextStyle(fontSize: 28)),
+                SizedBox(width: AppSpacing.sm),
+                Expanded(
                   child: Text(
                     'Поставьте первую цель: например, накопить на поездку '
                     'или на резерв.',
                   ),
                 ),
-                const Icon(Icons.chevron_right),
+                Icon(Icons.chevron_right),
               ],
             ),
           ),
@@ -284,7 +300,7 @@ class _GoalsSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppSectionHeader(
-          title: 'Цели',
+          title: 'Твоя цель 🎯',
           subtitle: active.length == 1
               ? '1 активная цель'
               : '${active.length} активных целей',
@@ -324,41 +340,44 @@ class _LearningSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const AppSectionHeader(
-          title: 'Обучение',
+          title: 'Учись с Финни',
           subtitle: 'Короткие уроки с заданиями',
         ),
         const SizedBox(height: AppSpacing.sm),
         AppCard(
+          backgroundColor: isDark
+              ? AppColors.darkSurfaceMuted
+              : AppColors.lavender,
           onTap: () => context.go(AppRoutes.learning),
           child: total == 0
-              ? Row(
+              ? const Row(
                   children: [
-                    Icon(
-                      Icons.school_outlined,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    const Expanded(
+                    Text('📚', style: TextStyle(fontSize: 34)),
+                    SizedBox(width: AppSpacing.md),
+                    Expanded(
                       child: Text(
                         'Учебные материалы появятся здесь. Начать можно в '
                         'разделе «Обучение».',
                       ),
                     ),
-                    const Icon(Icons.chevron_right),
+                    Icon(Icons.chevron_right),
                   ],
                 )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              : Row(
                   children: [
-                    LearningProgressBar(
-                      completed: completed,
-                      total: total,
+                    const Text('📚', style: TextStyle(fontSize: 34)),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: LearningProgressBar(
+                        completed: completed,
+                        total: total,
+                      ),
                     ),
                   ],
                 ),
@@ -374,29 +393,29 @@ class _FinanceShortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const AppSectionHeader(
-          title: 'Финансы',
+          title: 'Мои финансы',
           subtitle: 'Доходы и расходы в одном месте',
         ),
         const SizedBox(height: AppSpacing.sm),
         AppCard(
+          backgroundColor: isDark
+              ? AppColors.darkSurfaceMuted
+              : AppColors.primaryLight,
           onTap: () => context.go(AppRoutes.finance),
-          child: Row(
+          child: const Row(
             children: [
-              Icon(
-                Icons.account_balance_wallet_outlined,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              const Expanded(
+              Text('💰', style: TextStyle(fontSize: 32)),
+              SizedBox(width: AppSpacing.md),
+              Expanded(
                 child: Text('Посмотреть операции и добавить свои'),
               ),
-              const Icon(Icons.chevron_right),
+              Icon(Icons.chevron_right),
             ],
           ),
         ),

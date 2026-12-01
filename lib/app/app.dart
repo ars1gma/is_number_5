@@ -55,6 +55,8 @@ class _FinanceAssistantAppState extends State<FinanceAssistantApp> {
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
+             themeMode: ThemeMode.light,
+            
             routerConfig: _router,
             builder: (context, child) {
               // Пока база открывается или если запуск не удался, показываем
